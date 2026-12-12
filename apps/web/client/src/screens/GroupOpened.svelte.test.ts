@@ -52,6 +52,7 @@ const LEADS: GroupGets = {
     },
   ],
   resourceNames: {},
+  rowFields: {},
   sees: true,
 };
 const VISITS: GroupGets = {
@@ -71,6 +72,7 @@ const VISITS: GroupGets = {
     },
   ],
   resourceNames: {},
+  rowFields: {},
   sees: true,
 };
 const INVOICES: GroupGets = {
@@ -90,6 +92,7 @@ const INVOICES: GroupGets = {
     },
   ],
   resourceNames: {},
+  rowFields: {},
   sees: false,
 };
 const GETS: GroupClearance = { group: { id: 'g-sales-be', name: 'Sales BE', mayChange: true }, collections: [LEADS, VISITS, INVOICES] };
@@ -103,9 +106,9 @@ function changesOf(email: string): PersonChanges {
       name: 'Person Two',
       signedIn: false,
       collections: [
-        { id: 'c-leads', seesWithout: false, seesWith: true, throughOther: false, changes: [{ field: 'customer_email', personal: true, without: 'none', with: 'view', someRows: true }] },
-        { id: 'c-visits', seesWithout: false, seesWith: false, throughOther: false, changes: [] },
-        { id: 'c-invoices', seesWithout: false, seesWith: true, throughOther: false, changes: [{ field: 'invoice_status', personal: false, without: 'none', with: 'view', someRows: false }] },
+        { id: 'c-leads', seesWithout: false, seesWith: true, throughOther: false, dataTeam: false, changes: [{ field: 'customer_email', personal: true, without: 'none', with: 'view', someRows: true, where: [{ resource: 'r-leads', rows: [{ field: 'region', operator: 'eq', values: ['Flanders'] }] }] }] },
+        { id: 'c-visits', seesWithout: false, seesWith: false, throughOther: false, dataTeam: false, changes: [] },
+        { id: 'c-invoices', seesWithout: false, seesWith: true, throughOther: false, dataTeam: false, changes: [{ field: 'invoice_status', personal: false, without: 'none', with: 'view', someRows: false, where: [] }] },
       ],
     };
   }
@@ -114,9 +117,9 @@ function changesOf(email: string): PersonChanges {
       ...base,
       name: 'Person Four',
       collections: [
-        { id: 'c-leads', seesWithout: true, seesWith: true, throughOther: true, changes: [] },
-        { id: 'c-visits', seesWithout: true, seesWith: true, throughOther: true, changes: [{ field: 'visitor_email', personal: true, without: 'view', with: 'hashed', someRows: false }] },
-        { id: 'c-invoices', seesWithout: false, seesWith: true, throughOther: false, changes: [{ field: 'invoice_status', personal: false, without: 'none', with: 'view', someRows: false }] },
+        { id: 'c-leads', seesWithout: true, seesWith: true, throughOther: true, dataTeam: false, changes: [] },
+        { id: 'c-visits', seesWithout: true, seesWith: true, throughOther: true, dataTeam: false, changes: [{ field: 'visitor_email', personal: true, without: 'view', with: 'hashed', someRows: false, where: [] }] },
+        { id: 'c-invoices', seesWithout: false, seesWith: true, throughOther: false, dataTeam: false, changes: [{ field: 'invoice_status', personal: false, without: 'none', with: 'view', someRows: false, where: [] }] },
       ],
     };
   }
@@ -124,9 +127,9 @@ function changesOf(email: string): PersonChanges {
     ...base,
     name: 'Person One',
     collections: [
-      { id: 'c-leads', seesWithout: false, seesWith: true, throughOther: false, changes: [{ field: 'customer_email', personal: true, without: 'none', with: 'view', someRows: true }] },
-      { id: 'c-visits', seesWithout: false, seesWith: false, throughOther: false, changes: [] },
-      { id: 'c-invoices', seesWithout: false, seesWith: true, throughOther: false, changes: [{ field: 'invoice_status', personal: false, without: 'none', with: 'view', someRows: false }] },
+      { id: 'c-leads', seesWithout: false, seesWith: true, throughOther: false, dataTeam: false, changes: [{ field: 'customer_email', personal: true, without: 'none', with: 'view', someRows: true, where: [{ resource: 'r-leads', rows: [{ field: 'region', operator: 'eq', values: ['Flanders'] }] }] }] },
+      { id: 'c-visits', seesWithout: false, seesWith: false, throughOther: false, dataTeam: false, changes: [] },
+      { id: 'c-invoices', seesWithout: false, seesWith: true, throughOther: false, dataTeam: false, changes: [{ field: 'invoice_status', personal: false, without: 'none', with: 'view', someRows: false, where: [] }] },
     ],
   };
 }
@@ -159,7 +162,7 @@ describe('What members get, on a Group opened (FR-PL-34, DEC-UX-456)', () => {
     expect(screen.getByText('What members get')).toBeTruthy();
     expect(screen.getByText('Through the Clearances Sales BE holds. The Owner of each Collection decides what they give; you decide who is in Sales BE.')).toBeTruthy();
     expect(lines('.get')).toEqual([
-      'Credit leads personal data Customer_email, on some rows, in 2 Resources credit-leads.sales-be · decided by Credit team',
+      'Credit leads personal data Customer_email, where region is Flanders, in 2 Resources credit-leads.sales-be · decided by Credit team',
       'Web visits Visitor_email at most hashed: a ceiling, which gives nothing and caps what other Groups give its members web-visits.sales-be · decided by Marketing',
       'Invoices Invoice_status, in 1 Resource invoices.sales-be · decided by Finance · you do not see Invoices yourself',
     ]);
@@ -175,7 +178,7 @@ describe('What members get, on a Group opened (FR-PL-34, DEC-UX-456)', () => {
     await fireEvent.input(input, { target: { value: 'pe' } });
     await waitFor(() => expect(document.querySelectorAll('.suggest .what')).toHaveLength(2));
     expect([...document.querySelectorAll('.suggest .what')].map((what) => [...what.children].map((one) => one.textContent?.replace(/\s+/g, ' ').trim()))).toEqual([
-      ['Credit leads, customer_email, on some rows personal data', 'Invoices, invoice_status'],
+      ['Credit leads, customer_email, where region is Flanders personal data', 'Invoices, invoice_status'],
       ['Web visits, visitor_email hashed, not as is personal data', 'Invoices, invoice_status', 'Credit leads, nothing new'],
     ]);
     expect(explain).toHaveBeenCalledWith(['person.two@example.com', 'person.four@example.com']);
@@ -205,7 +208,7 @@ describe('What members get, on a Group opened (FR-PL-34, DEC-UX-456)', () => {
     await fireEvent.input(input, { target: { value: 'pe' } });
     await waitFor(() => expect(document.querySelectorAll('.suggest .what').length).toBe(2));
     await fireEvent.click(screen.getByRole('button', { name: /person\.two@example\.com/ }));
-    await waitFor(() => expect(lines('.member.changed .now li')).toEqual(['From their first sign-in:', 'Credit leads: customer_email, on some rows personal data', 'Invoices: invoice_status']));
+    await waitFor(() => expect(lines('.member.changed .now li')).toEqual(['From their first sign-in:', 'Credit leads: customer_email, where region is Flanders personal data', 'Invoices: invoice_status']));
   });
 
   it('says on the cross what someone loses, and keeps their row once taken out, with Undo', async () => {
@@ -213,13 +216,13 @@ describe('What members get, on a Group opened (FR-PL-34, DEC-UX-456)', () => {
     const cross = screen.getByRole('button', { name: 'Take Person One out of Sales BE' });
     await fireEvent.mouseEnter(cross.parentElement!);
     const tip = await screen.findByRole('tooltip');
-    await waitFor(() => expect(lines('[role="tooltip"] .now li')).toEqual(['Credit leads: customer_email, on some rows personal data', 'Invoices: invoice_status']));
+    await waitFor(() => expect(lines('[role="tooltip"] .now li')).toEqual(['Credit leads: customer_email, where region is Flanders personal data', 'Invoices: invoice_status']));
     expect(tip.textContent).toMatch(/^\s*Take Person One out of Sales BE\.\s+They lose:/);
 
     await fireEvent.click(cross);
     expect(identity.removeMember).toHaveBeenCalledWith('g-sales-be', 'person.one@example.com');
     await waitFor(() => expect(lines('.taken .who > span')).toEqual(['Person One taken out, by you:']));
-    expect(lines('.taken .now li')).toEqual(['Credit leads: customer_email, on some rows personal data', 'Invoices: invoice_status']);
+    expect(lines('.taken .now li')).toEqual(['Credit leads: customer_email, where region is Flanders personal data', 'Invoices: invoice_status']);
 
     await fireEvent.click(screen.getByRole('button', { name: 'Undo taking Person One out' }));
     expect(identity.addMember).toHaveBeenCalledWith('g-sales-be', 'person.one@example.com');
@@ -232,7 +235,7 @@ describe('What members get, on a Group opened (FR-PL-34, DEC-UX-456)', () => {
     expect(screen.getByText('Deleting Sales BE asks first, in place, with what its members lose through its Clearances.')).toBeTruthy();
     await fireEvent.click(screen.getByRole('button', { name: /Delete Sales BE/ }));
     expect(screen.getByText(/Through its Clearances, its members lose, unless another Group they are in gives it:/)).toBeTruthy();
-    expect(lines('.delete .now li')).toEqual(['Credit leads: customer_email, on some rows, in 2 Resources personal data', 'Invoices: invoice_status, in 1 Resource']);
+    expect(lines('.delete .now li')).toEqual(['Credit leads: customer_email, where region is Flanders, in 2 Resources personal data', 'Invoices: invoice_status, in 1 Resource']);
   });
 
   it('shows a member who does not manage it the same, read only, and says so when it holds no Clearance', () => {

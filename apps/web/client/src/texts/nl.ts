@@ -2804,6 +2804,8 @@ export default {
   'group.gets.change.gone': '{fields} niet meer gezien',
   'group.gets.change.from': '{fields} {form}, niet {was}',
   'group.gets.someRows': '{said}, op sommige rijen',
+  'group.gets.where': '{said}, waar {rows}',
+  'group.gets.whereMore': '{rows}, en nog {count, plural, one {# rijfilter} other {# rijfilters}}',
   'group.gets.caps': '{said}, want {group} begrenst het',
   'group.gets.capsNoMore': '{said}, want {group} begrenst het niet meer',
   'group.gets.same.short': 'niets nieuws',

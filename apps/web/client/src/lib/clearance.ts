@@ -239,8 +239,14 @@ const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const everything = (line: Line) =>
   line.kind === 'grant' && 'every' in line.resources && !(line.resources.except?.length) && line.rows.length === 0 && 'every' in line.fields && !(line.fields.except?.length);
 
+/**
+ * How a line on some rows says its rows, after what it gives: "on some rows" unless another way is given, such as its
+ * condition on Groups (DEC-UX-461).
+ */
+export type RowsSaid = (said: string, line: Line) => string;
+
 /** One line in the words of "What it gives". */
-function lineGives(line: Line, nameOf: (id: string) => string): string {
+function lineGives(line: Line, nameOf: (id: string) => string, rows?: RowsSaid): string {
   if (line.kind === 'totals') return t('clearance.gives.totals', { resource: nameOf(line.resource) });
   const fields = fieldsWords(line.fields);
   let said =
@@ -251,24 +257,25 @@ function lineGives(line: Line, nameOf: (id: string) => string): string {
       : line.ceiling === 'none'
         ? t('clearance.gives.never', { fields })
         : t('clearance.gives.atMost', { fields, form: formWord(line.ceiling) });
-  if (line.rows.length > 0) said = t('clearance.gives.someRows', { said });
+  if (line.rows.length > 0) said = rows ? rows(said, line) : t('clearance.gives.someRows', { said });
   if ('resource' in line.resources || (line.resources.except?.length ?? 0) > 0) said = t('clearance.gives.where', { said, resources: resourcesWords(line.resources, nameOf) });
   return said;
 }
 
 /**
  * What a Clearance gives, in the words of Data Hub, written from its lines (DEC-PL-28): "View on everything", a line
- * per clause; `.datateam` "View on everything, never capped".
+ * per clause; `.datateam` "View on everything, never capped". The rows of a line are "on some rows", unless `rows`
+ * says them otherwise.
  */
-export function givesOf(clearance: Pick<ClearanceView, 'automatic' | 'lines'>, nameOf: (id: string) => string): string {
+export function givesOf(clearance: Pick<ClearanceView, 'automatic' | 'lines'>, nameOf: (id: string) => string, rows?: RowsSaid): string {
   if (clearance.automatic === 'datateam') return t('clearance.gives.datateam');
   if (clearance.lines.length === 0) return t('clearance.gives.nothing');
-  return capital(givesWords(clearance.lines, nameOf));
+  return capital(givesWords(clearance.lines, nameOf, rows));
 }
 
 /** What lines give, as in "What it gives", without its capital: for the middle of a sentence. */
-export function givesWords(lines: readonly Line[], nameOf: (id: string) => string): string {
-  return lines.map((line) => (everything(line) ? t('clearance.gives.everything') : lineGives(line, nameOf))).join('; ');
+export function givesWords(lines: readonly Line[], nameOf: (id: string) => string, rows?: RowsSaid): string {
+  return lines.map((line) => (everything(line) ? t('clearance.gives.everything') : lineGives(line, nameOf, rows))).join('; ');
 }
 
 /** The Clearances for people, then those for applications, `.owner` and `.datateam` first, as catalogue orders them. */

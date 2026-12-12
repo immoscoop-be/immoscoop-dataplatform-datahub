@@ -1,11 +1,14 @@
 import { type Form, FORMS, type Line } from '@datahub/contracts/clearance';
+import { type Condition, fieldOf, type FilterField } from '@datahub/contracts/row-filter';
+import { conditionParts, plainText } from '@datahub/ui/components/rowFilter.js';
 import { t } from '@datahub/ui/foundations/texts.svelte.js';
-import { givesOf, givesWords } from './clearance.js';
+import { givesOf, givesWords, type RowsSaid } from './clearance.js';
 
 /**
  * What the members of a Group get through it, on Groups (FR-PL-34, TR-PL-25): per Collection, what each Clearance the
  * Group holds there gives, and what being in the Group changes for a colleague, as catalogue works them out. Here they
- * become the words of the screen; nothing here decides what anyone sees. Another Group is never named (DEC-UX-456).
+ * become the words of the screen; nothing here decides what anyone sees. Another Group is never named (DEC-UX-456). A
+ * Row filter is said by its condition, in the words of the Row filter, "where region is Flanders" (DEC-UX-461).
  */
 
 /** A Clearance a Group holds, as catalogue sends it for What members get. */
@@ -35,6 +38,8 @@ export interface GroupGets {
   clearances: HeldClearance[];
   /** The Display Names of the Resources its lines name, by ID. */
   resourceNames: Record<string, string>;
+  /** The fields its Row filters name, with their data type where it is known, per Resource by ID. */
+  rowFields: Record<string, FilterField[]>;
   /** The User sees the Collection: its name links to it. */
   sees: boolean;
 }
@@ -53,6 +58,14 @@ export interface FieldChange {
   with: Form;
   /** Not on every row. */
   someRows: boolean;
+  /** On some rows: the Row filters of the Group's own lines it holds under, each on its Resource; empty when it cannot be said so. */
+  where: RowFilterOn[];
+}
+
+/** A Row filter of a line of the Group, on the one Resource of that line. */
+export interface RowFilterOn {
+  resource: string;
+  rows: Condition[];
 }
 
 /** What being in the Group changes for someone in one Collection. */
@@ -63,6 +76,8 @@ export interface CollectionChange {
   /** Without the Group, another Group of theirs already gives them something here; it is never named. */
   throughOther: boolean;
   changes: FieldChange[];
+  /** They are a Data Admin, who gets everything through `.datateam`. */
+  dataTeam: boolean;
 }
 
 /** A colleague by their address, with what the Group changes for them. */
@@ -94,9 +109,35 @@ const namesOf = (gets: GroupGets) => (id: string) => gets.resourceNames[id] ?? i
 /** The Clearances that give something in the Collection, not the ceilings. */
 const giving = (gets: GroupGets): HeldClearance[] => gets.clearances.filter((one) => !one.ceiling && one.lines.length > 0);
 
+/**
+ * Conditions in the words of the Row filter, joined by and: "region is Flanders and visit_day is on or after 1 Jan
+ * 2026". A field whose data type is not known reads as a text.
+ */
+export function conditionsSaid(rows: readonly Condition[], fields: readonly FilterField[]): string {
+  const known = rows.map((condition) => fieldOf(fields, condition.field) ?? { name: condition.field, type: 'STRING' });
+  return rows.map((condition) => plainText(conditionParts(condition, known))).join(` ${t('rowFilter.read.and')} `);
+}
+
+/** The one Resource of a line, which a Row filter needs. */
+const oneResource = (line: Line): string | null => (line.kind === 'totals' ? line.resource : 'resource' in line.resources ? line.resources.resource : null);
+
+/** How a line of the Group says its rows: by its condition, "customer_email, where region is Flanders" (DEC-UX-461). */
+const rowsOf =
+  (gets: GroupGets): RowsSaid =>
+  (said, line) =>
+    t('group.gets.where', { said, rows: conditionsSaid(line.rows, gets.rowFields[oneResource(line) ?? ''] ?? []) });
+
+/** The Row filters a change holds under: the first by its condition, then how many more. */
+function whereSaid(where: readonly RowFilterOn[], gets: GroupGets): string {
+  const [first, ...more] = where;
+  if (!first) return '';
+  const rows = conditionsSaid(first.rows, gets.rowFields[first.resource] ?? []);
+  return more.length > 0 ? t('group.gets.whereMore', { rows, count: more.length }) : rows;
+}
+
 /** What a Clearance gives, on its card: in how many Resources, or that it is a ceiling. */
 export function cardOf(clearance: HeldClearance, gets: GroupGets): string {
-  const gives = givesOf(clearance, namesOf(gets));
+  const gives = givesOf(clearance, namesOf(gets), rowsOf(gets));
   if (clearance.lines.length === 0) return gives;
   if (clearance.ceiling) return t('group.gets.ceiling', { gives });
   return clearance.resources === 0 ? t('group.gets.noResource', { gives }) : t('group.gets.inResources', { gives, count: clearance.resources });
@@ -120,8 +161,11 @@ function fieldsSaid(fields: readonly string[]): string {
   return t('group.gets.fieldsMore', { fields: unique.slice(0, SHOWN_FIELDS).join(', '), count: unique.length - SHOWN_FIELDS });
 }
 
-/** Fields that go from one form to another, in words: "customer_email", "visitor_email hashed, not as is". */
-function changeSaid(fields: readonly string[], from: Form, to: Form, someRows: boolean): string {
+/**
+ * Fields that go from one form to another, in words: "customer_email", "visitor_email hashed, not as is"; on some
+ * rows, by the Row filters they change under, "customer_email, where region is Flanders", where they can be named.
+ */
+function changeSaid(fields: readonly string[], from: Form, to: Form, someRows: boolean, where: string): string {
   const named = fieldsSaid(fields);
   const said =
     from === 'none'
@@ -131,20 +175,22 @@ function changeSaid(fields: readonly string[], from: Form, to: Form, someRows: b
       : to === 'none'
         ? t('group.gets.change.gone', { fields: named })
         : t('group.gets.change.from', { fields: named, form: t(FORM_WORDS[to]), was: t(FORM_WORDS[from]) });
-  return someRows ? t('group.gets.someRows', { said }) : said;
+  if (!someRows) return said;
+  return where ? t('group.gets.where', { said, rows: where }) : t('group.gets.someRows', { said });
 }
 
-/** Field changes in words, one phrase per change of form, in the order they come. */
-function changesSaid(changes: readonly FieldChange[], way: Way): string {
-  const phrases = new Map<string, { from: Form; to: Form; someRows: boolean; fields: string[] }>();
+/** Field changes in words, one phrase per change of form and its rows, in the order they come. */
+function changesSaid(changes: readonly FieldChange[], way: Way, gets: GroupGets): string {
+  const phrases = new Map<string, { from: Form; to: Form; someRows: boolean; where: string; fields: string[] }>();
   for (const change of changes) {
     const [from, to] = way === 'add' ? [change.without, change.with] : [change.with, change.without];
-    const key = `${from}|${to}|${change.someRows}`;
-    const phrase = phrases.get(key) ?? { from, to, someRows: change.someRows, fields: [] };
+    const where = change.someRows ? whereSaid(change.where, gets) : '';
+    const key = `${from}|${to}|${change.someRows}|${where}`;
+    const phrase = phrases.get(key) ?? { from, to, someRows: change.someRows, where, fields: [] };
     phrase.fields.push(change.field);
     phrases.set(key, phrase);
   }
-  return [...phrases.values()].map((one) => changeSaid(one.fields, one.from, one.to, one.someRows)).join('; ');
+  return [...phrases.values()].map((one) => changeSaid(one.fields, one.from, one.to, one.someRows, one.where)).join('; ');
 }
 
 /**
@@ -167,7 +213,7 @@ export function changeItems(person: PersonChanges, held: readonly GroupGets[], w
     const whole = way === 'add' ? !before && after : before && !after;
     if (whole && givers.length > 0) {
       // New to them, or gone for them: what the Group gives there.
-      const gives = givers.map((one) => givesWords(one.lines, namesOf(gets))).join('; ');
+      const gives = givers.map((one) => givesWords(one.lines, namesOf(gets), rowsOf(gets))).join('; ');
       item(way === 'add' ? 'gain' : 'loss', gets.name, gives, givers.some((one) => one.personal));
       continue;
     }
@@ -175,12 +221,12 @@ export function changeItems(person: PersonChanges, held: readonly GroupGets[], w
     const gains = change.changes.filter(isGain);
     const losses = change.changes.filter((one) => !isGain(one));
     if (losses.length > 0) {
-      const said = changesSaid(losses, way);
+      const said = changesSaid(losses, way, gets);
       // Only a ceiling of the Group takes something away when someone is added.
       item('loss', gets.name, short || way === 'remove' ? said : t('group.gets.caps', { said, group }), losses.some((one) => one.personal));
     }
     if (gains.length > 0) {
-      const said = changesSaid(gains, way);
+      const said = changesSaid(gains, way, gets);
       // Only a ceiling of the Group gone gives something when someone is taken out.
       item('gain', gets.name, short || way === 'add' ? said : t('group.gets.capsNoMore', { said, group }), gains.some((one) => one.personal));
     }
@@ -211,7 +257,7 @@ export function deleteItems(held: readonly GroupGets[]): ChangeItem[] {
       .filter((one) => one.resources > 0)
       .map((one) => ({
         kind: 'loss' as const,
-        text: t('group.gets.item', { collection: gets.name, what: t('group.gets.inResources', { gives: givesWords(one.lines, namesOf(gets)), count: one.resources }) }),
+        text: t('group.gets.item', { collection: gets.name, what: t('group.gets.inResources', { gives: givesWords(one.lines, namesOf(gets), rowsOf(gets)), count: one.resources }) }),
         personal: one.personal,
       })),
   );

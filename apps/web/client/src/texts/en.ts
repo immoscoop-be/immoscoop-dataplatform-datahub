@@ -2805,6 +2805,8 @@ export default {
   'group.gets.change.gone': '{fields} no longer seen',
   'group.gets.change.from': '{fields} {form}, not {was}',
   'group.gets.someRows': '{said}, on some rows',
+  'group.gets.where': '{said}, where {rows}',
+  'group.gets.whereMore': '{rows}, and {count, plural, one {# more row filter} other {# more row filters}}',
   'group.gets.caps': '{said}, as {group} caps it',
   'group.gets.capsNoMore': '{said}, as {group} no longer caps it',
   'group.gets.same.short': 'nothing new',
