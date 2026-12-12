@@ -236,8 +236,11 @@ export interface Holdings {
 export interface HeldCollection {
   collection: { id: string; name: string; ownerUnit: { id: string; name: string } };
   classifications: Classification[];
-  /** Its Resources that are not withdrawn, published or not, each with its Display Name. */
-  resources: (ResourceFacts & { displayName: string })[];
+  /**
+   * Its Resources that are not withdrawn, published or not, each with its Display Name and the data type of each field
+   * where it is known, by name, so that a Row filter can be said in words (DEC-UX-461).
+   */
+  resources: (ResourceFacts & { displayName: string; dataTypes: Record<string, string> })[];
   /** Every Clearance of the Collection, held by the Group or not, by ID and own name, its automatic holders filled in. */
   clearances: { id: string; name: string; clearance: Clearance }[];
 }
@@ -399,12 +402,13 @@ export function createClearances(db: Kysely<CatalogueDatabase>, lockedFields: Lo
       .execute();
     if (resources.length === 0) return [];
     const ids = resources.map((resource) => resource.id);
-    const fields = await trx.selectFrom('resourceFields').select(['resourceId', 'name']).where('resourceId', 'in', ids).orderBy(sql`position nulls last`).orderBy('name').execute();
+    const fields = await trx.selectFrom('resourceFields').select(['resourceId', 'name', 'dataType']).where('resourceId', 'in', ids).orderBy(sql`position nulls last`).orderBy('name').execute();
     const labels = await trx.selectFrom('fieldClassifications').select(['resourceId', 'field', 'classification']).where('resourceId', 'in', ids).execute();
     const hidden = await trx.selectFrom('hiddenFields').select(['resourceId', 'field']).where('resourceId', 'in', ids).execute();
     return resources.map((resource) => ({
       ...resource,
       fields: fields.filter((field) => field.resourceId === resource.id).map((field) => field.name),
+      dataTypes: Object.fromEntries(fields.flatMap((field) => (field.resourceId === resource.id && field.dataType !== null ? [[field.name, field.dataType]] : []))) as Record<string, string>,
       labels: new Map(labels.filter((label) => label.resourceId === resource.id).map((label) => [label.field, label.classification])),
       hidden: new Set(hidden.filter((one) => one.resourceId === resource.id).map((one) => one.field)),
     }));
@@ -1087,7 +1091,7 @@ export function createClearances(db: Kysely<CatalogueDatabase>, lockedFields: Lo
             return {
               collection: { id: collection.id, name: collection.name, ownerUnit: { id: collection.ownerUnitId, name: collection.ownerUnitName } },
               classifications: classificationRows.map(({ name, personal }) => ({ name, personal })),
-              resources: factsOf(resources, known).map((facts, index) => ({ ...facts, displayName: resources[index]?.displayName ?? '' })),
+              resources: factsOf(resources, known).map((facts, index) => ({ ...facts, displayName: resources[index]?.displayName ?? '', dataTypes: resources[index]?.dataTypes ?? {} })),
               clearances: rows.map((row) => ({ id: row.id, name: row.name, clearance: asClearance(row, collection) })),
             };
           }),

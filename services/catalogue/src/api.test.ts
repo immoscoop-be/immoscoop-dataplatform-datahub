@@ -332,7 +332,7 @@ describe.skipIf(!url)('the routes of Collections', () => {
           return { id: SALES_BE.id, name: SALES_BE.name, isMember: groups.includes(SALES_BE.id), mayChange: groups.includes(SALES.id), managedBy: { id: SALES.id, name: SALES.name }, manages: [] };
         },
         // identity, as it tells colleagues by their address: Kim, in DigiKom; Bo, in Sales BE; someone who has not signed
-        // in yet; and someone who left.
+        // in yet; someone who left; and Dee, a Data Admin.
         async peopleRunners(emails) {
           if (identityDown) throw new IdentityUnavailable('identity answered 503');
           const permissions = startingPermissions('businessAnalyst');
@@ -340,6 +340,7 @@ describe.skipIf(!url)('the routes of Collections', () => {
             if (email === 'kim@example.com') return { email, id: 'u-Kim', name: 'Kim', signedIn: true, active: true, groups: [DIGIKOM.id], permissions };
             if (email === 'bo@example.com') return { email, id: 'u-Bo', name: 'Bo', signedIn: true, active: true, groups: [SALES_BE.id], permissions };
             if (email === 'gone@example.com') return { email, id: 'u-Gone', name: 'Gone', signedIn: true, active: false, groups: [], permissions };
+            if (email === 'dee@example.com') return { email, id: 'u-Dee', name: 'Dee', signedIn: true, active: true, groups: [], permissions: startingPermissions('admin') };
             return { email, id: null, name: email, signedIn: false, active: true, groups: [], permissions };
           });
         },
@@ -3056,6 +3057,7 @@ describe.skipIf(!url)('the routes of Collections', () => {
         sees: false,
         clearances: [{ id: made.json().clearance.id, name: 'sales-be', fullName: 'gets-leads.sales-be', automatic: null, lines: [{ ...lines[0], rows: [] }], resources: 1, ceiling: false, personal: true }],
         resourceNames: {},
+        rowFields: {},
       },
     ]);
     // Bo is in it: the same, read only; Lu is neither in it nor manages it.
@@ -3064,19 +3066,21 @@ describe.skipIf(!url)('the routes of Collections', () => {
     expect((await sam('GET', '/groups/g-nothing/clearance')).statusCode).toBe(404);
 
     // What it changes for colleagues, for its manager only.
-    const changes = await sam('POST', `${path}/changes`, { emails: ['kim@example.com', 'new@example.com', 'bo@example.com', 'gone@example.com'] });
+    const changes = await sam('POST', `${path}/changes`, { emails: ['kim@example.com', 'new@example.com', 'bo@example.com', 'gone@example.com', 'dee@example.com'] });
     expect(changes.statusCode).toBe(200);
-    const gained = { id: collection.id, seesWithout: false, seesWith: true, throughOther: false, changes: [
-      { field: 'lead_id', personal: false, without: 'none', with: 'view', someRows: false },
-      { field: 'customer_email', personal: true, without: 'none', with: 'view', someRows: false },
+    const gained = { id: collection.id, seesWithout: false, seesWith: true, throughOther: false, dataTeam: false, changes: [
+      { field: 'lead_id', personal: false, without: 'none', with: 'view', someRows: false, where: [] },
+      { field: 'customer_email', personal: true, without: 'none', with: 'view', someRows: false, where: [] },
     ] };
     expect(changes.json().people).toEqual([
       // Kim is in DigiKom, its Owner Unit, which already gives it all through `.owner`: never named.
-      { email: 'kim@example.com', name: 'Kim', signedIn: true, active: true, collections: [{ id: collection.id, seesWithout: true, seesWith: true, throughOther: true, changes: [] }] },
+      { email: 'kim@example.com', name: 'Kim', signedIn: true, active: true, collections: [{ id: collection.id, seesWithout: true, seesWith: true, throughOther: true, dataTeam: false, changes: [] }] },
       { email: 'new@example.com', name: 'new@example.com', signedIn: false, active: true, collections: [gained] },
       // Bo is in it: taking them out takes the same away.
       { email: 'bo@example.com', name: 'Bo', signedIn: true, active: true, collections: [gained] },
       { email: 'gone@example.com', name: 'Gone', signedIn: true, active: false, collections: [] },
+      // Dee is a Data Admin, who gets everything through `.datateam`: said as Data Team (DEC-UX-461).
+      { email: 'dee@example.com', name: 'Dee', signedIn: true, active: true, collections: [{ id: collection.id, seesWithout: true, seesWith: true, throughOther: true, dataTeam: true, changes: [] }] },
     ]);
     expect((await bo('POST', `${path}/changes`, { emails: ['kim@example.com'] })).statusCode).toBe(403);
     expect((await sam('POST', `${path}/changes`, { emails: [] })).statusCode).toBe(400);

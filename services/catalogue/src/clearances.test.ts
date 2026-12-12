@@ -314,7 +314,14 @@ describe.skipIf(!url)('Clearance in Postgres (TR-PL-14)', () => {
       { name: 'personal-data', personal: true },
     ]);
     expect(held[0]?.resources).toEqual([
-      { id: leads, displayName: expect.any(String), published: false, fields: [{ name: 'lead_id', classification: 'common' }, { name: 'email', classification: 'personal-data' }] },
+      {
+        id: leads,
+        displayName: expect.any(String),
+        published: false,
+        fields: [{ name: 'lead_id', classification: 'common' }, { name: 'email', classification: 'personal-data' }],
+        // The data type of each field, to say a Row filter in words (DEC-UX-461).
+        dataTypes: { lead_id: 'STRING', email: 'STRING' },
+      },
     ]);
     // Every Clearance of the Collection comes with it, `.owner` held through the Owner Unit.
     expect(held[0]?.clearances.map((one) => [one.name, one.clearance.holders]).sort()).toEqual([
