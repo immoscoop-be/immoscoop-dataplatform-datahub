@@ -24,7 +24,7 @@ Regenerate it with `pnpm docs:build`; the conventions are in the [requirements R
 | [Lenses](functional/09-lenses.md) | 19 (16 implemented, 3 withdrawn) | – | 22 | 10 (10 done) |
 | [Reports](functional/10-reports.md) | – | – | – | – |
 | [Beta and promotion](functional/11-beta-and-promotion.md) | – | – | – | 1 (1 done) |
-| [Permissions and Excel keys](functional/12-permissions-and-library-cards.md) | 33 (1 proposed, 12 specified, 20 implemented) | 8 (4 specified, 4 implemented) | 35 | 11 (7 open, 4 done) |
+| [Permissions and Excel keys](functional/12-permissions-and-library-cards.md) | 33 (1 proposed, 12 specified, 20 implemented) | 8 (4 specified, 4 implemented) | 35 | 12 (8 open, 4 done) |
 | [Channels](functional/13-channels.md) | 7 (5 proposed, 2 implemented) | – | 8 | 4 (2 open, 2 done) |
 | [Conversations](functional/14-conversations.md) | 19 (19 implemented) | 2 (2 implemented) | 17 | 11 (11 done) |
 | [EDA](functional/15-eda.md) | 31 (29 implemented, 2 withdrawn) | – | 126 | 66 (11 open, 55 done) |
