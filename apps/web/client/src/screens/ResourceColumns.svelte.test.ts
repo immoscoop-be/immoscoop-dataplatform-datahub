@@ -198,3 +198,53 @@ describe('The way to the Classifications on Columns (FR-PL-32, OP-UX-176)', () =
     expect(screen.queryByRole('link', { name: 'Classifications' })).toBeNull();
   });
 });
+
+/** Credit lead funnel as a colleague reads it once Clearance started: the fields they get, each in its form (FR-PL-33). */
+function funnel(): ResourceDetail {
+  const asIs = { form: 'view', personal: false, mask: null } as const;
+  return {
+    ...weekly(),
+    id: 'r-funnel',
+    displayName: 'Credit lead funnel',
+    fields: [
+      field('lead_id', 1, 'STRING', { gets: asIs }),
+      field('region', 2, 'STRING', { gets: asIs }),
+      field('customer_email', 3, 'STRING', { gets: { form: 'masked', personal: true, mask: 'firstLetterAndDomain' } }),
+      field('customer_ref', 4, 'STRING', { gets: { form: 'hashed', personal: true, mask: null } }),
+    ],
+    details: { ...weekly().details, partition: null, grain: ['lead_id'] },
+    card: { ...weekly().card, keyFields: [] },
+    canHideFields: false,
+    cleared: true,
+  } as ResourceDetail;
+}
+
+describe('Columns for a colleague once Clearance started (FR-PL-33, DEC-UX-451)', () => {
+  const asColleague = (resource = funnel()) => render(ResourceColumns, { resource, canEdit: false, relate: false, onsave: async () => true, onrelate: () => {}, collectionName: 'Credit leads' });
+
+  it('shows the fields they get, each in its form, a masked one with how it looks, and a line that counts them', () => {
+    asColleague();
+    expect(screen.getByText(/^Every field you get, in the form you get it/)).toBeTruthy();
+    expect(screen.getByText(/fields for you:/).closest('.vis-count')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('4 fields for you: 2 as is, 1 masked, 1 hashed, from your Clearances on Credit leads');
+    expect(screen.getAllByRole('columnheader').map((header) => header.textContent?.trim())[0]).toBe('What you get');
+    const gets = (name: string) => [...row(name).querySelectorAll('td.gets > span')].map((span) => span.textContent?.trim());
+    expect(gets('lead_id')).toEqual(['as is']);
+    expect(gets('customer_email')).toEqual(['masked', 'j••@example.com']);
+    expect(gets('customer_ref')).toEqual(['hashed']);
+    expect(within(row('customer_email')).getByRole('img', { name: 'Personal data' })).toBeTruthy();
+    expect(within(row('region')).queryByRole('img', { name: 'Personal data' })).toBeNull();
+    expect(screen.queryByRole('columnheader', { name: 'Colleagues' })).toBeNull();
+  });
+
+  it('says so when they get none of its fields', () => {
+    asColleague({ ...funnel(), fields: [] } as ResourceDetail);
+    expect(screen.getByText('No field for you').closest('.vis-count')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('No field for you from your Clearances on Credit leads');
+  });
+
+  it('stays as it is before Clearance started', () => {
+    columns();
+    expect(screen.queryByRole('columnheader', { name: 'What you get' })).toBeNull();
+    expect(screen.queryByText(/for you/)).toBeNull();
+    expect(screen.getByText(/^Every field with its Business Description/)).toBeTruthy();
+  });
+});

@@ -568,6 +568,17 @@ export default {
   'resource.entity.none': 'Nog geen veld gemapt.',
   'resource.entity.picture': '{name} hangt via {identities} samen met andere Resources',
   'resource.columns.text': 'Elk veld met zijn Business Description, van de Owner, naast zijn beschrijving uit dbt.',
+  // The tab Columns for a colleague once Clearance started for its Collection: the fields they get, each in its form (FR-PL-33)
+  'resource.columns.yours.text': 'Elk veld dat je krijgt, in de vorm waarin je het krijgt, met zijn Business Description van de Owner en zijn beschrijving uit dbt.',
+  'resource.columns.yours.count': '{count, plural, =0 {Geen veld voor jou} one {# veld voor jou:} other {# velden voor jou:}}',
+  'resource.columns.yours.forms': '{forms}, volgens je Clearances op {collection}',
+  'resource.columns.yours.none': 'volgens je Clearances op {collection}',
+  'resource.columns.yours.view': '{count, plural, one {# zoals het is} other {# zoals ze zijn}}',
+  'resource.columns.yours.masked': '{count} gemaskeerd',
+  'resource.columns.yours.hashed': '{count} gehasht',
+  'resource.columns.yours.column': 'Wat je krijgt',
+  'resource.columns.yours.example': 'Zo ziet een gemaskeerde waarde eruit',
+  'resource.columns.yours.personal': 'Persoonsgegevens',
   'resource.editRelations': 'Grain en relaties bewerken',
   'resource.editRelations.title': 'Modeltype, Grain en relaties, voor een Data Admin',
   // The way to the Classification of each field, on Columns, for whoever may change the Clearances (OP-UX-176)

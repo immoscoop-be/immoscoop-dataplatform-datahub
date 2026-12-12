@@ -10,7 +10,11 @@
   import { type Note, onField } from '@datahub/contracts/notes';
   import NoteCodeChip from '@datahub/ui/components/NoteCodeChip.svelte';
   import { markOf } from '@datahub/ui/components/notes.js';
+  import type { GrantForm } from '@datahub/contracts/clearance';
+  import type { IconName } from '@datahub/ui/foundations/icons.js';
   import type { Field, ResourceDetail } from '../lib/catalogue.js';
+  import { formCounts, maskExample } from '../lib/clearedFields.js';
+  import { formSaid } from '../lib/sources.js';
   import { fixedLocks, hideAllOf, isKeyField, isRead, lockTitle, lockWord, readersSentence, type Showing, shownUnder, type Visibility } from '../lib/hiddenFields.js';
   import type { Readers } from '../lib/query.js';
   import { lensPath } from '../lib/routes.js';
@@ -37,6 +41,11 @@
    *
    * For whoever may change the Clearances of its Collection, `labelling` adds "Classifications" with the shield next to
    * Edit, the way to the tab Columns in the mode of its Owner, a Classification per field (FR-PL-32, OP-UX-176).
+   *
+   * For a colleague, once Clearance started for its Collection, catalogue gives only the fields their Clearances give
+   * them (`cleared`, TR-PL-22): a first column What you get, each field as is, masked with how a masked value looks, or
+   * hashed, a fingerprint at the end of a personal one, and above the table a line that counts them by form, from their
+   * Clearances on its Collection (FR-PL-33, DEC-UX-451). Before Clearance started, the tab stays as it is.
    */
   let {
     resource,
@@ -66,6 +75,11 @@
   } = $props();
 
   const details = $derived(resource.details);
+  /** The fields are those the Clearances of a colleague give them, each with its form (FR-PL-33). */
+  const cleared = $derived(resource.cleared === true);
+  const yours = $derived(cleared ? formCounts(resource.fields) : []);
+  const FORM_ICONS: Record<GrantForm, IconName> = { view: 'eye', masked: 'asterisk', hashed: 'hash' };
+  const COUNT_KEYS = { view: 'resource.columns.yours.view', masked: 'resource.columns.yours.masked', hashed: 'resource.columns.yours.hashed' } as const;
   const mapped = $derived(new Map(details.mappings.map((mapping) => [mapping.field, mapping])));
   const editable = $derived(canEdit && resource.level >= 2);
   /** The fields added since the last Confirmation and not seen yet, marked New (FR-MR-12). */
@@ -107,7 +121,7 @@
   /** The fields being asked about or changed, whose eye waits. */
   let busy = $state<string[]>([]);
   let changeFailed = $state(false);
-  const columns = $derived(visibility ? 7 : 6);
+  const columns = $derived(6 + (visibility ? 1 : 0) + (cleared ? 1 : 0));
   /** How wide the table shows: a row that asks stays within it, also when the table scrolls sideways. */
   let shownWidth = $state(0);
 
@@ -218,6 +232,16 @@
   {#if gapsOf.has(field.name)}
     {#each gapsOf.get(field.name) ?? [] as note (note.code)}<NoteCodeChip note={markOf(note)} onopen={() => noteDesk.open(note.code, resource)} />{/each}
   {/if}
+  {#if field.gets?.personal}<span class="personal" role="img" title={t('resource.columns.yours.personal')} aria-label={t('resource.columns.yours.personal')}><Icon name="fingerprint-simple" /></span>{/if}
+{/snippet}
+
+<!-- What a colleague gets of a field once Clearance started: as is, masked with how a masked value looks, or hashed (FR-PL-33). -->
+{#snippet gets(field: Field)}
+  {#if field.gets}
+    {@const example = maskExample(field.gets)}
+    <span class="form" class:masked={field.gets.form === 'masked'}><Icon name={FORM_ICONS[field.gets.form]} />{formSaid(field.gets.form)}</span>
+    {#if example}<span class="example" title={t('resource.columns.yours.example')}>{example}</span>{/if}
+  {/if}
 {/snippet}
 
 <!-- The eye of a field for colleagues (DEC-UX-432): Visible or Hidden at a click, or a lock with its reason in a word. -->
@@ -298,7 +322,7 @@
   </form>
 {:else}
   <div class="top">
-    <p class="meta">{t('resource.columns.text')}</p>
+    <p class="meta">{cleared ? t('resource.columns.yours.text') : t('resource.columns.text')}</p>
     {#if relate}<button type="button" class="edit" title={t('resource.editRelations.title')} onclick={onrelate}><Icon name="graph-fill" />{t('resource.editRelations')}</button>{/if}
     {#if labelling}<a class="edit" href={labelling} title={t('resource.classifications.title', { collection: collectionName })}><Icon name="shield-check-fill" />{t('resource.classifications')}</a>{/if}
     {#if editable}<button type="button" class="edit" onclick={start}><Icon name="pencil-simple-fill" />{t('resource.edit')}</button>{/if}
@@ -329,11 +353,24 @@
     </div>
     {#if changeFailed}<p class="failed" role="alert">{t('hidden.failed')}</p>{/if}
   {/if}
+  {#if cleared}
+    <div class="vis-bar">
+      <span class="vis-count"
+        ><Icon name="eye" /><span
+          ><b>{t('resource.columns.yours.count', { count: resource.fields.length })}</b>
+          {yours.length > 0
+            ? t('resource.columns.yours.forms', { forms: yours.map((one) => t(COUNT_KEYS[one.form], { count: one.count })).join(', '), collection: collectionName })
+            : t('resource.columns.yours.none', { collection: collectionName })}</span
+        ></span
+      >
+    </div>
+  {/if}
   <div class="scroll" bind:clientWidth={shownWidth}>
     <table aria-label={t('resource.tab.columns')}>
       <thead>
         <tr>
           {#if visibility}<th class="vis">{t('hidden.column')}</th>{/if}
+          {#if cleared}<th class="gets">{t('resource.columns.yours.column')}</th>{/if}
           <th>{t('resource.column.name')}</th>
           <th>{t('resource.column.type')}</th>
           <th>{@render business()} <OriginTag origin="owner" /></th>
@@ -347,6 +384,7 @@
           {@const mapping = mapped.get(field.name)}
           <tr class:row-hidden={visibility && field.hidden}>
             {#if visibility}<td class="vis">{@render eye(field)}</td>{/if}
+            {#if cleared}<td class="gets">{@render gets(field)}</td>{/if}
             <td class="mono">{field.name}</td>
             <td class="type">{field.dataType ?? ''}</td>
             {#if field.businessDescription}<td>{field.businessDescription}</td>{:else}<td class="none" aria-label={t('resource.noBusiness')}>–</td>{/if}
@@ -413,6 +451,13 @@
   .vis-lock { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px; font-size: var(--text-meta); color: var(--text-muted); cursor: help; }
   .vis-lock :global(.icon) { font-size: 14px; }
   tr.row-hidden > td:not(.vis) { opacity: 0.5; }
+  /* What a colleague gets of each field (FR-PL-33), as resource-columns-colleague draws it. */
+  th.gets, td.gets { min-width: 190px; }
+  .form { display: inline-flex; align-items: center; gap: 5px; font-size: var(--text-meta); color: var(--text-secondary); white-space: nowrap; }
+  .form :global(.icon) { font-size: 13px; }
+  .form.masked { color: var(--text-primary); }
+  .example { display: block; margin: 3px 0 0 4px; font: var(--text-meta) var(--font-mono); color: var(--text-muted); }
+  .personal { display: inline-flex; color: var(--text-muted); }
   td.vis-confirm-cell { border-top: 0; padding-top: 0; }
   .vis-ask { position: sticky; left: 10px; box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: var(--radius-md); background: color-mix(in srgb, var(--signal-warn) 12%, var(--card)); font-size: var(--text-small); line-height: 1.5; }
   .vis-ask > :global(.icon) { flex: none; font-size: 18px; color: var(--signal-warn); }

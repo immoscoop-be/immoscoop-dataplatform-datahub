@@ -569,6 +569,17 @@ export default {
   'resource.entity.none': 'No field is mapped yet.',
   'resource.entity.picture': '{name} relates to other Resources through {identities}',
   'resource.columns.text': 'Every field with its Business Description, from the Owner, next to its description from dbt.',
+  // The tab Columns for a colleague once Clearance started for its Collection: the fields they get, each in its form (FR-PL-33)
+  'resource.columns.yours.text': 'Every field you get, in the form you get it, with its Business Description from the Owner and its description from dbt.',
+  'resource.columns.yours.count': '{count, plural, =0 {No field for you} one {# field for you:} other {# fields for you:}}',
+  'resource.columns.yours.forms': '{forms}, from your Clearances on {collection}',
+  'resource.columns.yours.none': 'from your Clearances on {collection}',
+  'resource.columns.yours.view': '{count} as is',
+  'resource.columns.yours.masked': '{count} masked',
+  'resource.columns.yours.hashed': '{count} hashed',
+  'resource.columns.yours.column': 'What you get',
+  'resource.columns.yours.example': 'How a masked value looks',
+  'resource.columns.yours.personal': 'Personal data',
   'resource.editRelations': 'Edit Grain and relations',
   'resource.editRelations.title': 'Model type, Grain and relations, for a Data Admin',
   // The way to the Classification of each field, on Columns, for whoever may change the Clearances (OP-UX-176)

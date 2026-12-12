@@ -1,3 +1,4 @@
+import type { GrantForm, MaskPattern } from '@datahub/contracts/clearance';
 import type { ReliableSince, ReliableSinceInput } from '@datahub/contracts/reliable';
 import type { Note, NoteFilter, NoteOrigin, NoteStep, NoteType } from '@datahub/contracts/notes';
 import type { Condition } from '@datahub/contracts/row-filter';
@@ -50,6 +51,17 @@ export interface Field {
    */
   hidden?: HiddenBy | null;
   locked?: LockReason[];
+  /** For a colleague, once Clearance started for its Collection: the form they get it in (FR-PL-33). */
+  gets?: FieldGets;
+}
+
+/** The form a colleague gets a field in, on every row they see, and how it looks (FR-PL-33, TR-PL-22). */
+export interface FieldGets {
+  form: GrantForm;
+  /** Of a personal Classification. */
+  personal: boolean;
+  /** How a masked value looks, as its Classification masks it; null for a field not masked. */
+  mask: MaskPattern | null;
 }
 
 /** The mapping of a field, as the Data Admin recorded it (DEC-RC-05, DEC-RC-06, DEC-RC-14). */
@@ -159,6 +171,11 @@ export interface ResourceDetail extends Resource {
   canHideFields?: boolean;
   /** How many of its fields colleagues see (FR-RC-55); left out by an older catalogue. */
   visibleFields?: number;
+  /**
+   * For a colleague, once Clearance started for its Collection: its fields are only those their Clearances give them,
+   * each with the form they get it in (FR-PL-33, TR-PL-22). Left out for everyone else.
+   */
+  cleared?: boolean;
 }
 
 /** A Note as it opens by its Note Code (FR-RC-42): with its history from the Log, the newest first, its Resource, and whether the User may write it. */

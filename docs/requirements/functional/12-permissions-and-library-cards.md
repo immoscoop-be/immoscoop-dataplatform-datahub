@@ -376,12 +376,14 @@ On the tab Columns of a Resource, its Owner Unit and the Data Team give each fie
 <a id="fr-pl-33"></a>
 ### FR-PL-33 · A colleague sees on the tab Columns the fields they get, each in its form
 
-**Status:** Specified · **Source:** decided with Max on 2026-12-12 ([DEC-UX-451](../../design/principles.md#dec-ux-451), [OP-UX-174](../../design/principles.md#op-ux-174)) · **Screens:** [resource-columns-colleague](../../design/screens/resource-columns-colleague.html)
+**Status:** Implemented · **Source:** decided with Max on 2026-12-12 ([DEC-UX-451](../../design/principles.md#dec-ux-451), [OP-UX-174](../../design/principles.md#op-ux-174)) · **Screens:** [resource-columns-colleague](../../design/screens/resource-columns-colleague.html)
 
 Once Clearance started for its Collection, the tab Columns of a Resource shows a colleague only the fields their Clearances give them, each with the form they get it in: as is, masked with an example of the mask, or hashed. A line above the table counts them by form. A field they do not get, and a field Not Offered, is not there. The Owner Unit and the Data Team keep the tab as [FR-PL-32](#fr-pl-32) draws it.
 
 **Makes easy:** knowing, before writing a query, which fields one gets and in what form, told the same way as on the query page.
 **Makes hard:** taking a masked field for the real value; finding on the page of a Resource what one's Clearances do not give.
+
+*Note of 2026-12-12: built as drawn, with catalogue giving a colleague only the fields they get ([TR-PL-22](../technical/12-permissions-and-library-cards.md#tr-pl-22)): the column What you get, a fingerprint on personal data, and the line above the table, in English and Dutch. A field whose form is not the same on every row, or that a colleague gets only in totals, is not drawn: the tab gives the most closed form a colleague gets on every row and leaves out a field not given on every row, until [OP-UX-180](../../design/principles.md#op-ux-180) is decided. The column Entity stays, and the pill Grain of the drawing is not built, for the same open point.*
 
 <a id="the-permissions"></a>
 ## The Permissions
