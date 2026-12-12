@@ -365,19 +365,21 @@ export const LOG_CATALOGUE = {
     parameters: ['folder', 'actor'],
     text: { en: 'Description of folder {folder} changed by {actor}', nl: 'Beschrijving van map {folder} gewijzigd door {actor}' },
   },
+  // A Clearance made, and a change of its lines or holders, keep what it was before and after, as JSON, and the Display
+  // Name of each Resource its lines name, as it was then; only its History reads them (DEC-PL-42).
   'COL-016': {
     about: 'collection',
-    parameters: ['clearance', 'actor'],
+    parameters: ['clearance', 'actor', 'holders', 'lines', 'resources'],
     text: { en: 'Clearance {clearance} made by {actor}', nl: 'Clearance {clearance} gemaakt door {actor}' },
   },
   'COL-017': {
     about: 'collection',
-    parameters: ['clearance', 'actor'],
+    parameters: ['clearance', 'actor', 'before', 'after', 'resources'],
     text: { en: 'Lines of Clearance {clearance} changed by {actor}', nl: 'Regels van Clearance {clearance} gewijzigd door {actor}' },
   },
   'COL-018': {
     about: 'collection',
-    parameters: ['clearance', 'actor'],
+    parameters: ['clearance', 'actor', 'before', 'after'],
     text: { en: 'Holders of Clearance {clearance} changed by {actor}', nl: 'Houders van Clearance {clearance} gewijzigd door {actor}' },
   },
   'COL-019': {

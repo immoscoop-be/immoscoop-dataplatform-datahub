@@ -6,7 +6,7 @@ import { type Kysely, type Selectable, sql, type Transaction } from 'kysely';
 import type { CatalogueDatabase } from './database.js';
 import { awaitsConfirmation } from './confirmations.js';
 import type { Group } from './identity.js';
-import { type CollectionLogId, logText } from './log.js';
+import { type CollectionLogId, logText, shownInLog } from './log.js';
 import { reaches, seesAll, seesInside, seesPublic, theirs, type Viewer } from './viewer.js';
 
 export type { Viewer } from './viewer.js';
@@ -264,7 +264,7 @@ export function createCollections(db: Kysely<CatalogueDatabase>): Collections {
         .orderBy('id', 'desc')
         .execute();
       for (const entry of latest) {
-        changes.set(entry.collectionId, { logId: entry.logId, text: logText(entry.logId, entry.params), params: entry.params, at: entry.at });
+        changes.set(entry.collectionId, { logId: entry.logId, text: logText(entry.logId, entry.params), params: shownInLog(entry.logId, entry.params), at: entry.at });
       }
     }
     return rows.map((row) => ({
@@ -683,7 +683,7 @@ export function createCollections(db: Kysely<CatalogueDatabase>): Collections {
         .orderBy('id', 'desc')
         .limit(limit)
         .execute();
-      return rows.map((row) => ({ logId: row.logId, text: logText(row.logId, row.params), params: row.params, at: row.at }));
+      return rows.map((row) => ({ logId: row.logId, text: logText(row.logId, row.params), params: shownInLog(row.logId, row.params), at: row.at }));
     },
   };
 }

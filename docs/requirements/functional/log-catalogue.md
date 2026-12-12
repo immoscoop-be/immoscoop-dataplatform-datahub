@@ -107,9 +107,9 @@ Log IDs are not requirement IDs: they are codes in the app itself. Requirement I
 | `COL-013` | Folder {folder} moved to {to} by {actor} | Map {folder} verplaatst naar {to} door {actor} | folder, to, actor |
 | `COL-014` | Intro changed by {actor} | Intro gewijzigd door {actor} | actor |
 | `COL-015` | Description of folder {folder} changed by {actor} | Beschrijving van map {folder} gewijzigd door {actor} | folder, actor |
-| `COL-016` | Clearance {clearance} made by {actor} | Clearance {clearance} gemaakt door {actor} | clearance, actor |
-| `COL-017` | Lines of Clearance {clearance} changed by {actor} | Regels van Clearance {clearance} gewijzigd door {actor} | clearance, actor |
-| `COL-018` | Holders of Clearance {clearance} changed by {actor} | Houders van Clearance {clearance} gewijzigd door {actor} | clearance, actor |
+| `COL-016` | Clearance {clearance} made by {actor} | Clearance {clearance} gemaakt door {actor} | clearance, actor, holders, lines, resources |
+| `COL-017` | Lines of Clearance {clearance} changed by {actor} | Regels van Clearance {clearance} gewijzigd door {actor} | clearance, actor, before, after, resources |
+| `COL-018` | Holders of Clearance {clearance} changed by {actor} | Houders van Clearance {clearance} gewijzigd door {actor} | clearance, actor, before, after |
 | `COL-019` | Clearance {clearance} renamed to {to} by {actor} | Clearance {clearance} hernoemd tot {to} door {actor} | clearance, to, actor |
 | `COL-020` | Description of Clearance {clearance} changed by {actor} | Beschrijving van Clearance {clearance} gewijzigd door {actor} | clearance, actor |
 | `COL-021` | Clearance {clearance} deleted by {actor} | Clearance {clearance} verwijderd door {actor} | clearance, actor |

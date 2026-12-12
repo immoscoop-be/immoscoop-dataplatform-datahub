@@ -276,6 +276,12 @@ const HISTORY = {
   classification: { made: 'COL-022', renamed: 'COL-024', deleted: 'COL-025', ids: ['COL-022', 'COL-023', 'COL-024', 'COL-025', 'COL-026'] },
 } as const;
 
+/** The Resources a line names: its one Resource, or those its every Resource leaves out. */
+const resourcesNamed = (line: Line): readonly string[] => (line.kind === 'totals' ? [line.resource] : 'resource' in line.resources ? [line.resources.resource] : (line.resources.except ?? []));
+
+/** The holders `company` is made with, at the start of a public Collection (OP-PL-04). */
+const ALL_USERS: Holder[] = [{ allUsers: true }];
+
 /** The own name in a full name, whatever the Collection was called then: `credit-leads.sales-be` gives `sales-be`. */
 const ownName = (full: string | undefined): string => (full === undefined ? '' : full.slice(full.lastIndexOf('.') + 1));
 const FIXED = new Set<string>([COMMON, PERSONAL_DATA]);
@@ -477,6 +483,22 @@ export function createClearances(db: Kysely<CatalogueDatabase>, lockedFields: Lo
       .execute();
   }
 
+  /**
+   * The Display Name of every Resource that these lines name, as JSON, as it is now: the Log keeps it with a change of
+   * the lines, so that the History of the Clearance names a Resource that left the Collection since (DEC-PL-42).
+   */
+  async function namesOfResources(trx: Database, ...lists: (readonly Line[])[]): Promise<string> {
+    const ids = [...new Set(lists.flat().flatMap(resourcesNamed))].filter((id) => UUID.test(id));
+    if (ids.length === 0) return '{}';
+    const rows = await trx.selectFrom('resources').select(['id', 'displayName']).where('id', 'in', ids).orderBy('id').execute();
+    return JSON.stringify(Object.fromEntries(rows.map((row) => [row.id, row.displayName])));
+  }
+
+  /** What a change of the lines of a Clearance keeps in its Log Entry (`COL-017`): its lines before and after (DEC-PL-42). */
+  async function linesChange(trx: Database, before: readonly Line[], after: readonly Line[]): Promise<Record<string, string>> {
+    return { before: JSON.stringify(before), after: JSON.stringify(after), resources: await namesOfResources(trx, before, after) };
+  }
+
   async function logResource(trx: Database, resourceId: string, logId: string, params: Record<string, string>, viewer: Viewer) {
     await trx.insertInto('resourceLog').values({ resourceId, logId, params: { ...params, actor: viewer.name }, actorId: viewer.id }).execute();
   }
@@ -599,12 +621,12 @@ export function createClearances(db: Kysely<CatalogueDatabase>, lockedFields: Lo
           collectionId,
           name,
           description: 'What colleagues saw before Clearance: every field offered, as it is. Made by Data Hub when Clearance started.',
-          holders: JSON.stringify([{ allUsers: true }]),
+          holders: JSON.stringify(ALL_USERS),
           lines: JSON.stringify(EVERYTHING),
           updatedByName: 'Data Hub',
         })
         .execute();
-      await log(trx, collectionId, 'COL-016', { clearance: fullName(collection.name, name) }, null);
+      await log(trx, collectionId, 'COL-016', { clearance: fullName(collection.name, name), holders: JSON.stringify(ALL_USERS), lines: JSON.stringify(EVERYTHING), resources: '{}' }, null);
     }
     // Its own Clearances say who sees it from now on, also whether it is public (DEC-PL-14).
     await followVisibility(trx, { ...collection, clearanceStartedAt: new Date() }, null);
@@ -677,7 +699,9 @@ export function createClearances(db: Kysely<CatalogueDatabase>, lockedFields: Lo
           })
           .returningAll()
           .executeTakeFirstOrThrow();
-        await log(trx, collectionId, 'COL-016', { clearance: fullName(collection.name, input.name) }, viewer);
+        // What it was made with, so that its History says it (DEC-PL-42).
+        const made = { holders: JSON.stringify(input.holders), lines: JSON.stringify(input.lines), resources: await namesOfResources(trx, input.lines) };
+        await log(trx, collectionId, 'COL-016', { clearance: fullName(collection.name, input.name), ...made }, viewer);
         await tellOpened(trx, collection, null, input, facts, viewer);
         await followVisibility(trx, collection, viewer);
         return { outcome: 'done', clearance: viewOf(row, collection, facts) };
@@ -727,8 +751,13 @@ export function createClearances(db: Kysely<CatalogueDatabase>, lockedFields: Lo
           .returningAll()
           .executeTakeFirstOrThrow();
         const was = fullName(collection.name, row.name);
-        if (change.lines !== undefined && JSON.stringify(change.lines) !== JSON.stringify(row.lines)) await log(trx, collectionId, 'COL-017', { clearance: was }, viewer);
-        if (change.holders !== undefined && JSON.stringify(change.holders) !== JSON.stringify(row.holders)) await log(trx, collectionId, 'COL-018', { clearance: was }, viewer);
+        // A change of its lines or holders keeps them before and after, so that its History says which changed (DEC-PL-42).
+        if (change.lines !== undefined && JSON.stringify(change.lines) !== JSON.stringify(row.lines)) {
+          await log(trx, collectionId, 'COL-017', { clearance: was, ...(await linesChange(trx, row.lines, change.lines)) }, viewer);
+        }
+        if (change.holders !== undefined && JSON.stringify(change.holders) !== JSON.stringify(row.holders)) {
+          await log(trx, collectionId, 'COL-018', { clearance: was, before: JSON.stringify(row.holders), after: JSON.stringify(change.holders) }, viewer);
+        }
         if (change.description !== undefined && change.description !== row.description) await log(trx, collectionId, 'COL-020', { clearance: was }, viewer);
         if (change.name !== undefined && change.name !== row.name) await log(trx, collectionId, 'COL-019', { clearance: was, to: fullName(collection.name, change.name) }, viewer);
         if (row.automatic === null && (change.lines !== undefined || change.holders !== undefined)) await tellOpened(trx, collection, row, next, facts, viewer);
@@ -823,8 +852,9 @@ export function createClearances(db: Kysely<CatalogueDatabase>, lockedFields: Lo
         const view = await found(trx, collectionId, name);
         for (const clearance of await clearanceRows(trx, collectionId)) {
           if (!clearance.lines.some((line) => names(line, name))) continue;
-          await trx.updateTable('clearances').set({ lines: JSON.stringify(without(clearance.lines, name)), updatedByName: viewer.name, updatedAt: new Date() }).where('id', '=', clearance.id).execute();
-          await log(trx, collectionId, 'COL-017', { clearance: fullName(collection.name, clearance.name) }, viewer);
+          const lines = without(clearance.lines, name);
+          await trx.updateTable('clearances').set({ lines: JSON.stringify(lines), updatedByName: viewer.name, updatedAt: new Date() }).where('id', '=', clearance.id).execute();
+          await log(trx, collectionId, 'COL-017', { clearance: fullName(collection.name, clearance.name), ...(await linesChange(trx, clearance.lines, lines)) }, viewer);
         }
         // A label of a withdrawn Resource that named it is Not Offered from now on.
         await sql`update field_classifications set classification = null

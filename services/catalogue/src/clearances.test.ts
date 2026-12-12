@@ -218,6 +218,44 @@ describe.skipIf(!url)('Clearance in Postgres (TR-PL-14)', () => {
     expect(await clearances.history('not-a-uuid', { classification: 'common' })).toBeUndefined();
   });
 
+  it('keeps the lines and holders of a Clearance as it was made, and before and after each change, for its History alone (DEC-PL-42)', async () => {
+    const { collection, ids } = await collectionWith('private', { name: 'leads', columns: ['lead_id', 'phone', 'region'] }, { name: 'calls', columns: ['call_id', 'region'] });
+    const [leads = '', calls = ''] = ids;
+    const onLeads: Line = { kind: 'grant', resources: { resource: leads }, rows: [{ field: 'region', operator: 'eq', values: ['Flanders'] }], fields: { only: [{ classification: 'common' }] }, form: 'view' };
+    const made = await clearances.create(collection.id, { name: 'sales-be', forApplications: false, description: '', holders: [{ group: 'g-sales' }], lines: [onLeads] }, owner);
+    if (made.outcome !== 'done') throw new Error('not made');
+    const onCalls: Line = { ...onLeads, resources: { resource: calls } };
+    await clearances.change(collection.id, made.clearance.id, { lines: [onLeads, onCalls], holders: [{ group: 'g-sales' }, { group: 'g-sales-be' }] }, owner);
+    await clearances.createClassification(collection.id, { name: 'contact', description: '', personal: true, mask: 'lastTwo', hash: 'own' }, owner);
+    const contact: Line = { kind: 'grant', resources: { every: true, except: [calls] }, rows: [], fields: { only: [{ classification: 'contact' }] }, form: 'masked' };
+    await clearances.change(collection.id, made.clearance.id, { lines: [onLeads, onCalls, contact] }, owner);
+    // Deleting an empty Classification takes it out of every line: that changes the lines too (EC-PL-08).
+    await clearances.removeClassification(collection.id, 'contact', owner);
+
+    const history = (await clearances.history(collection.id, { clearance: made.clearance.id })) ?? [];
+    const parsed = (value: string | undefined) => (value === undefined ? undefined : JSON.parse(value));
+    expect(history.map((entry) => [entry.logId, parsed(entry.params.before), parsed(entry.params.after)])).toEqual([
+      ['COL-017', [onLeads, onCalls, contact], [onLeads, onCalls]],
+      ['COL-017', [onLeads, onCalls], [onLeads, onCalls, contact]],
+      ['COL-018', [{ group: 'g-sales' }], [{ group: 'g-sales' }, { group: 'g-sales-be' }]],
+      ['COL-017', [onLeads], [onLeads, onCalls]],
+      ['COL-016', undefined, undefined],
+    ]);
+    const first = history.at(-1)?.params ?? {};
+    expect([parsed(first.holders), parsed(first.lines)]).toEqual([[{ group: 'g-sales' }], [onLeads]]);
+    // The Display Name of every Resource the lines name, as it was then: also of one left out of every Resource.
+    const named = Object.fromEntries((await clearances.state(collection.id))?.resources.map((one) => [one.id, one.displayName]) ?? []);
+    expect(parsed(first.resources)).toEqual({ [leads]: named[leads] });
+    expect(parsed(history[1]?.params.resources)).toEqual({ [leads]: named[leads], [calls]: named[calls] });
+
+    // The Log of the Collection, which everyone who sees it reads, says only that the Clearance changed.
+    const entries = await collections.log({ id: collection.id, ownerUnit: CREDIT }, owner, 50);
+    for (const entry of entries.filter((one) => ['COL-016', 'COL-017', 'COL-018'].includes(one.logId))) {
+      expect(Object.keys(entry.params).sort()).toEqual(['actor', 'clearance']);
+    }
+    expect(entries.map((entry) => entry.text)).toContain(`Lines of Clearance ${made.clearance.fullName} changed by Olivia`);
+  });
+
   it('says which Groups hold its Clearances, and which of them open personal data beyond All Users (FR-PL-30)', async () => {
     const { collection, ids } = await collectionWith('private', { name: 'leads', columns: ['lead_id', 'email', 'region'] });
     const leads = ids[0] ?? '';
