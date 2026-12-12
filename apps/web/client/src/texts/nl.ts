@@ -2703,6 +2703,7 @@ export default {
   'group.manages': 'Beheert {names}',
   'group.managesCount': '{count, plural, one {Beheert # Group} other {Beheert # Groups}}',
   'group.ownsNothing': 'Bezit nog niets',
+  'group.holds': '{count, plural, one {Heeft {clearances, plural, one {een Clearance} other {Clearances}} in # Collection} other {Heeft Clearances in # Collections}}',
   'group.members': '{count, plural, one {# lid} other {# leden}}',
   'group.opened': 'De geopende Group',
   'group.field.name': 'Naam',

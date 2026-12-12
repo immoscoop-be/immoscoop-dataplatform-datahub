@@ -9,7 +9,7 @@
   import Segmented from '@datahub/ui/primitives/Segmented.svelte';
   import { NotFound as Missing, Refused } from '../lib/api.js';
   import type { Catalogue, Collection, OwnedCollection } from '../lib/catalogue.js';
-  import type { GroupClearance } from '../lib/groupGets.js';
+  import { type GroupClearance, type Holding, holdingOf } from '../lib/groupGets.js';
   import { isYours, listOf, managedBy, managesItself, matches, tagsOf, whomToAsk } from '../lib/groups.js';
   import type { GroupDetail, GroupFields, GroupSummary, Identity } from '../lib/identity.js';
   import { GROUPS, groupPath, myPagePath, NEW_GROUP } from '../lib/routes.js';
@@ -20,10 +20,11 @@
 
   /**
    * Groups, reached from My page, with no place in the rail (DEC-UX-200, DEC-UX-202, FR-UM-18): the Groups the User
-   * is in or manages on the left, each with what it owns or manages, its number of members and a tag for how the
-   * User stands to it; a search finds a Group, or a colleague in one. With Manage every group, Yours or All shows
-   * every Group, the others under "Other groups". One opened shows on the right, as a Permission group does on
-   * Admin; without one in the address, the first of the list. New group is a sheet, for whoever may make groups.
+   * is in or manages on the left, each with what it owns or manages, or else the Clearances it holds (DEC-UX-461), its
+   * number of members and a tag for how the User stands to it; a search finds a Group, or a colleague in one. With
+   * Manage every group, Yours or All shows every Group, the others under "Other groups". One opened shows on the
+   * right, as a Permission group does on Admin; without one in the address, the first of the list. New group is a
+   * sheet, for whoever may make groups.
    */
   let {
     identity,
@@ -75,6 +76,10 @@
   let gets: { id: string; clearance?: GroupClearance | null | false } | undefined = $state();
   /** For a Group the User does not manage: two members of the Group that manages it, to ask (FR-UM-18). */
   let askers: { id: string; names?: string[] } | undefined = $state();
+  /** In how many Collections a Group of the list holds Clearances, and how many, by id: null when catalogue did not say. */
+  let holds: Record<string, Holding | null> = $state({});
+  /** The Groups whose Clearances were asked for, once each. */
+  const heldAsked = new Set<string>();
 
   const language = $derived(currentLanguage());
 
@@ -165,8 +170,12 @@
   /** What the members of a Group get, for who is in it or manages it; catalogue refuses everyone else. */
   function readGets(wanted: string): void {
     gets = { id: wanted };
+    heldAsked.add(wanted);
     catalogue.groupClearance(wanted).then(
-      (found) => gets?.id === wanted && (gets = { id: wanted, clearance: found }),
+      (found) => {
+        holds = { ...holds, [wanted]: holdingOf(found) };
+        if (gets?.id === wanted) gets = { id: wanted, clearance: found };
+      },
       (error: unknown) => {
         const refused = error instanceof Refused && error.status === 403;
         if (!refused && !(error instanceof Missing)) console.error(`What the members of ${wanted} get could not be read`, error);
@@ -188,15 +197,46 @@
     );
   });
 
-  /** What a Group in the list owns or manages, and how many members it has. */
+  /** The Collections the User sees that a Group is the Owner Unit of, by name. */
+  const ownsOf = (group: GroupSummary): string[] => (collections ?? []).filter((collection) => collection.ownerUnit.id === group.id).map((collection) => collection.name);
+  /** The Groups a Group manages, by name. */
+  const managesOf = (group: GroupSummary): string[] => managedBy(group, known, details[group.id]).map((one) => one.name);
+
+  /** In how many Collections a Group holds Clearances, from what catalogue says its members get (FR-PL-34). */
+  function readHolds(wanted: string): void {
+    if (heldAsked.has(wanted)) return;
+    heldAsked.add(wanted);
+    catalogue.groupClearance(wanted).then(
+      (found) => (holds = { ...holds, [wanted]: holdingOf(found) }),
+      (error: unknown) => {
+        if (!(error instanceof Refused) && !(error instanceof Missing)) console.error(`What ${wanted} holds could not be read`, error);
+        holds = { ...holds, [wanted]: null };
+      },
+    );
+  }
+  // What a Group of the list holds, for one that is no Owner Unit and manages nothing, which would own nothing yet
+  // (DEC-UX-461); the Group opened reads it with what its members get.
+  $effect(() => {
+    if (collections === undefined) return;
+    for (const group of [...shownYours, ...shownOthers]) {
+      if (group.id !== openedId && ownsOf(group).length === 0 && managesOf(group).length === 0) readHolds(group.id);
+    }
+  });
+
+  /**
+   * What a Group in the list owns or manages, and how many members it has. One that does neither says what it holds,
+   * "Holds Clearances in 3 Collections", as groups draws it (DEC-UX-461), or else that it owns nothing yet.
+   */
   function metaOf(group: GroupSummary): string {
-    const owns = (collections ?? []).filter((collection) => collection.ownerUnit.id === group.id).map((collection) => collection.name);
-    const manages = managedBy(group, known, details[group.id]).map((one) => one.name);
+    const owns = ownsOf(group);
+    const manages = managesOf(group);
+    const held = holds[group.id];
     const parts = [
       ...(owns.length === 0 ? [] : [owns.length <= 2 ? t('group.owns', { names: listOf(owns, language) }) : t('group.ownsCount', { count: owns.length })]),
       ...(manages.length === 0 ? [] : [manages.length <= 2 ? t('group.manages', { names: listOf(manages, language) }) : t('group.managesCount', { count: manages.length })]),
     ];
-    return [...(parts.length ? parts : [t('group.ownsNothing')]), t('group.members', { count: group.memberCount })].join(' · ');
+    const otherwise = held && held.collections > 0 ? t('group.holds', { count: held.collections, clearances: held.clearances }) : t('group.ownsNothing');
+    return [...(parts.length ? parts : [otherwise]), t('group.members', { count: group.memberCount })].join(' · ');
   }
 
   /** A Group as identity has it after a change: in the list too, and the list read again when the User's place in it moved. */

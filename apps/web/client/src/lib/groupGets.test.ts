@@ -2,7 +2,7 @@ import type { Line } from '@datahub/contracts/clearance';
 import { addTexts, setLanguage } from '@datahub/ui/foundations/texts.svelte.js';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { TEXTS } from '../texts/index.js';
-import { cardOf, changeItems, deleteItems, deleteTakes, type GroupGets, type HeldClearance, type PersonChanges } from './groupGets.js';
+import { cardOf, changeItems, deleteItems, deleteTakes, type GroupGets, type HeldClearance, holdingOf, type PersonChanges } from './groupGets.js';
 
 beforeAll(() => {
   addTexts(TEXTS);
@@ -163,6 +163,11 @@ describe('What members get (FR-PL-34, DEC-UX-456)', () => {
     const many = person({ collections: [{ id: 'c-visits', seesWithout: true, seesWith: true, throughOther: false, dataTeam: false, changes: fields }] });
     expect(texts(changeItems(many, HELD, 'add', 'Sales BE'))).toEqual(['loss Web visits: a, b, c and 2 more no longer seen, as Sales BE caps it']);
     expect(changeItems(person({ active: false, collections: many.collections }), HELD, 'add', 'Sales BE')).toEqual([]);
+  });
+
+  it('counts for the list of Groups in how many Collections a Group holds Clearances, and how many (DEC-UX-461)', () => {
+    expect(holdingOf({ collections: [LEADS, { ...VISITS, clearances: [...VISITS.clearances, ...INVOICES.clearances] }] })).toEqual({ collections: 2, clearances: 3 });
+    expect(holdingOf({ collections: [] })).toEqual({ collections: 0, clearances: 0 });
   });
 
   it('lists what members lose when the Group is deleted, leaving out ceilings', () => {

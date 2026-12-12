@@ -2704,6 +2704,7 @@ export default {
   'group.manages': 'Manages {names}',
   'group.managesCount': '{count, plural, one {Manages # group} other {Manages # groups}}',
   'group.ownsNothing': 'Owns nothing yet',
+  'group.holds': '{count, plural, one {Holds {clearances, plural, one {a Clearance} other {Clearances}} in # Collection} other {Holds Clearances in # Collections}}',
   'group.members': '{count, plural, one {# member} other {# members}}',
   'group.opened': 'The group opened',
   'group.field.name': 'Name',

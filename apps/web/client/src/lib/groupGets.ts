@@ -50,6 +50,17 @@ export interface GroupClearance {
   collections: GroupGets[];
 }
 
+/** What a Group holds, as the list of Groups says it: in how many Collections, and how many Clearances (DEC-UX-461). */
+export interface Holding {
+  collections: number;
+  clearances: number;
+}
+
+export const holdingOf = (gets: Pick<GroupClearance, 'collections'>): Holding => ({
+  collections: gets.collections.length,
+  clearances: gets.collections.reduce((count, one) => count + one.clearances.length, 0),
+});
+
 /** One field whose form changes for someone with the Group, compared to without it. */
 export interface FieldChange {
   field: string;
