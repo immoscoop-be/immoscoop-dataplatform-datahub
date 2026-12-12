@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | Domain | 12 of Data Hub · code `PL` |
-| Status | Excel keys and Permission groups implemented; My page showing a User their own Permission group is still to draw ([FR-PL-13](#fr-pl-13)); Clearance specified, its core built ([FR-PL-18](#fr-pl-18) to [FR-PL-24](#fr-pl-24)), its pages designed ([FR-PL-25](#fr-pl-25) to [FR-PL-32](#fr-pl-32)); what the members of a Group get through it designed ([FR-PL-34](#fr-pl-34)) |
+| Status | Excel keys and Permission groups implemented; My page showing a User their own Permission group is still to draw ([FR-PL-13](#fr-pl-13)); Clearance specified, its core built ([FR-PL-18](#fr-pl-18) to [FR-PL-24](#fr-pl-24)), its pages designed ([FR-PL-25](#fr-pl-25) to [FR-PL-32](#fr-pl-32)); what the members of a Group get through it built ([FR-PL-34](#fr-pl-34)) |
 | Source of truth | This file |
 | Origin | Listed in the domain overview on Confluence; no page of its own yet (Confluence name: Rechten en lezerskaarten) |
 
@@ -403,12 +403,14 @@ Once Clearance started for its Collection, the tab Columns of a Resource shows a
 <a id="fr-pl-34"></a>
 ### FR-PL-34 · The manager of a Group sees what its members get through it
 
-**Status:** Specified · **Source:** decided with Max on 2026-12-12 ([DEC-UX-456](../../design/principles.md#dec-ux-456), [DEC-PL-30](#dec-pl-30), [DEC-PL-42](#dec-pl-42), [OP-UX-188](../../design/principles.md#op-ux-188)) · **Screens:** [groups](../../design/screens/groups.html)
+**Status:** Implemented · **Source:** decided with Max on 2026-12-12 ([DEC-UX-456](../../design/principles.md#dec-ux-456), [DEC-PL-30](#dec-pl-30), [DEC-PL-42](#dec-pl-42), [OP-UX-188](../../design/principles.md#op-ux-188)) · **Screens:** [groups](../../design/screens/groups.html)
 
 A Group opened on Groups shows, above its Members, What members get: per Collection whose Clearance the Group holds, `.owner` of the Collections it is the Owner Unit of among them, the Clearance, what it gives in the words of Data Hub, counting only published Resources ([DEC-PL-18](#dec-pl-18)), the mark of personal data, and who decides it, the Owner Unit of the Collection. A Collection the User does not see is named without a link, with "you do not see it yourself". A Group that holds no Clearance says so. Its manager sees what changes for a colleague before and after adding or taking them out, worked out for that person now, from the Groups they are in now, by the one function of [DEC-PL-24](#dec-pl-24): in each suggestion while typing, on a hover of the cross of a member, and in the row of the member after the click, with Undo until the page is left. It says what they get, what they lose, also through a ceiling of the Group ([DEC-PL-22](#dec-pl-22)), and what they already get "through another Group", which it never names. Adding and taking out stay one click. A member who does not manage the Group sees What members get, read only. The history of the Group keeps who was added or taken out, not what it changed for them. Deleting a Group that holds Clearances asks first, with what its members lose.
 
 **Makes easy:** knowing what a colleague will see before adding them to a Group, and taking back a click that opened more than meant.
 **Makes hard:** handing a colleague personal data through a Group without seeing it; learning through a Group what another Group, not one's own to manage, gives someone.
+
+*Note of 2026-12-12: built as drawn ([TR-PL-25](../technical/12-permissions-and-library-cards.md#tr-pl-25)): catalogue works out what the Group gives and what it changes for a colleague, from the Groups identity gives for them now; the web app says it on Groups in English and Dutch. What the drawing does not show was built as the simplest ([OP-UX-192](../../design/principles.md#op-ux-192)).*
 
 <a id="the-permissions"></a>
 ## The Permissions
