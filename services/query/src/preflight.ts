@@ -383,7 +383,7 @@ export async function preflight(
       if (resource) read.add(resource);
       if (resource && !sources.facts.get(ask.resource)) problems.push({ kind: 'notVisible', resource: { id: resource.id, displayName: resource.displayName } });
     }
-    const written = writeSources(asked, (id) => sources.facts.get(id));
+    const written = writeSources(asked, (id) => sources.facts.get(id), bound.sql);
     problems.push(
       ...problemsOfSources(
         written.problems,

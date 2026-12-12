@@ -342,7 +342,7 @@ export function createCatalogue(baseUrl: string, request: typeof fetch = fetch, 
       if (response.status === 404 || response.status === 400) return null;
       if (!response.ok) throw new CatalogueUnavailable(`catalogue answered ${response.status} for the Source CTE of a Resource`);
       const { source } = (await response.json()) as { source: ResourceSource };
-      return { ...source, key: source.key.toLowerCase(), hidden: source.hidden ?? [] };
+      return { ...source, key: source.key.toLowerCase(), hidden: source.hidden ?? [], pseudo: source.pseudo ?? [] };
     },
 
     async resource(id, authorization) {

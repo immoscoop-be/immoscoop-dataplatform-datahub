@@ -1,5 +1,6 @@
 import type { ServiceCallerVerifier } from '@datahub/auth';
 import type { Sight } from '@datahub/contracts/clearance';
+import { pseudoColumnsOf } from '@datahub/contracts/source-cte';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { type Clearances, runnerOf } from './clearances.js';
 import type { Collection } from './collections.js';
@@ -78,6 +79,9 @@ export async function sourceRoutes(app: FastifyInstance, options: SourceRouteOpt
         // Before Clearance, the Hidden Fields in its Sight, for its Owner Unit and the Data Team: a Lens reads none of
         // them, whoever runs it (DEC-RC-50).
         hidden: cleared ? [] : resource.fields.filter((field) => field.hidden && inSight.has(field.name)).map((field) => field.name),
+        // The pseudo-columns of the partitioning of its table, which its Source CTE passes on as they are, whatever the
+        // Clearance (DEC-SR-59 (3)): they name no field.
+        pseudo: pseudoColumnsOf(resource.details.partition),
         classifications: resource.collectionId ? await sources.looks(resource.collectionId) : [],
       },
     };

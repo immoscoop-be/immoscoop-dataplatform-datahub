@@ -128,4 +128,10 @@ describe('a Resource as a colleague reads it once Clearance started (FR-PL-33, T
     expect(cleared.card.dateField).toBe('customer_email');
     expect(cleared.details.mappings.find((one) => one.field === 'region')?.subject).toBe('customer_email');
   });
+
+  it('keeps a partitioning on the time its rows were loaded, which names no field (DEC-SR-59 (3))', () => {
+    const loaded = funnel();
+    loaded.details.partition = { field: '_PARTITIONTIME', unit: 'day' };
+    expect(forCleared(loaded, sight(grant('view', 'common')), LOOKS).details.partition).toEqual({ field: '_PARTITIONTIME', unit: 'day' });
+  });
 });

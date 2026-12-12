@@ -187,6 +187,20 @@ describe('writing the Source CTEs for whoever runs (FR-SR-83)', () => {
     );
   });
 
+  it('reads the pseudo-columns of the partitioning of its table the SQL names, as they are (DEC-SR-59 (3))', () => {
+    const loaded = { ...factsOf(LEADS, 'masked'), pseudo: ['_PARTITIONTIME', '_PARTITIONDATE'] };
+    const masked = { ...ask, fields: [{ field: 'lead_id', form: 'view' as const }, { field: 'email', form: 'masked' as const }] };
+    const sql = 'select lead_id, email, _partitiontime as loaded_at\nfrom leads\nwhere _PARTITIONTIME >= timestamp_sub(current_timestamp(), interval 7 day)';
+    const written = writeSources([masked], () => loaded, sql);
+    expect(written.problems).toEqual([]);
+    expect(written.ctes[0]?.sql).toMatch(/ as email,\n {4}_PARTITIONTIME\n {2}from `proj\.marts\.Leads`\n\)$/);
+    // One the SQL does not name it leaves out, as `select *` would otherwise give a column BigQuery refuses.
+    expect(writeSources([masked], () => loaded, 'select * from leads').ctes[0]?.sql).not.toContain('_PARTITION');
+    expect(shapeCte(masked, 'proj.marts.Leads', ['_PARTITIONTIME', 'email', 'phone']).sql).toBe(
+      'leads as (\n  select\n    lead_id,\n    cast(email as string) as email,\n    _PARTITIONTIME\n  from `proj.marts.Leads`\n)',
+    );
+  });
+
   it('writes the shape of totals that count rows and group a date per week (DEC-SR-58)', () => {
     const totals = {
       groupBy: [{ field: 'agency' }, { field: 'created_at', per: 'week' as const, as: 'week' }, { field: 'email', form: 'hashed' as const }],

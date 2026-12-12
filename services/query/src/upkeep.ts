@@ -1,3 +1,4 @@
+import { pseudoColumnsOf } from '@datahub/contracts/source-cte';
 import type { FastifyBaseLogger } from 'fastify';
 import { type BigQuery, BigQueryRefused } from './bigquery.js';
 import { missingOf } from './broken.js';
@@ -8,7 +9,7 @@ import type { Lens, Lenses } from './lenses.js';
 import { bind, type Parameter } from './parameters.js';
 import type { Queries, Query } from './queries.js';
 import { assemble, shapeCte, sourcesRead } from './sources.js';
-import { forBigQuery, type ReadAs } from './sql.js';
+import { forBigQuery, namesIn, type ReadAs } from './sql.js';
 
 /** What no longer exists, before Data Hub dates it. */
 export type Lost = Omit<Missing, 'since'>;
@@ -124,8 +125,13 @@ export function createUpkeep(deps: { queries: Queries; lenses: Lenses; catalogue
   async function lensSql(found: Lens): Promise<string> {
     if (!found.sources) return readThrough(found.sql, found.resources);
     const asked = sourcesRead(found.sql, found.sources);
-    const tables = await Promise.all(asked.map(async (ask) => (catalogue.hiddenFields ? ((await catalogue.hiddenFields(ask.resource))?.fullName ?? null) : null)));
-    const shapes = asked.map((ask, index) => shapeCte(ask, tables[index] ?? found.resources.find((resource) => resource.id === ask.resource)?.key ?? ''));
+    const tables = await Promise.all(asked.map(async (ask) => (catalogue.hiddenFields ? ((await catalogue.hiddenFields(ask.resource)) ?? null) : null)));
+    // With the pseudo-columns of the partitioning of its table its SQL names, as it reads them (DEC-SR-59 (3)).
+    const shapes = asked.map((ask, index) => {
+      const table = tables[index];
+      const pseudo = namesIn(found.sql, pseudoColumnsOf(table?.partition ? { field: table.partition, unit: null } : null));
+      return shapeCte(ask, table?.fullName ?? found.resources.find((resource) => resource.id === ask.resource)?.key ?? '', pseudo);
+    });
     // Through the visible fields of its Resources, as every Lens reads them whoever runs it (DEC-RC-50).
     return readThrough(assemble(found.sql, shapes).sql, found.resources);
   }

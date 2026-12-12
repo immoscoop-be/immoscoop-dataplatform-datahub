@@ -1,6 +1,6 @@
 import { type GrantForm, type MaskPattern, PERSONAL_DATA, type Sight } from '@datahub/contracts/clearance';
 import { fieldsOfNote } from '@datahub/contracts/notes';
-import { type ClassificationLook, formOnEveryRow } from '@datahub/contracts/source-cte';
+import { type ClassificationLook, formOnEveryRow, isPseudoColumn } from '@datahub/contracts/source-cte';
 import type { ResourceDetail } from './resources.js';
 
 /**
@@ -64,7 +64,8 @@ export function forCleared(detail: ResourceDetail, sight: Sight, looks: readonly
     visibleFields: fields.length,
     details: {
       ...detail.details,
-      partition: detail.details.partition && given(detail.details.partition.field) ? detail.details.partition : null,
+      // A pseudo-column of the partitioning names no field, and is passed on as it is whatever the Clearance (DEC-SR-59 (3)).
+      partition: detail.details.partition && (given(detail.details.partition.field) || isPseudoColumn(detail.details.partition.field)) ? detail.details.partition : null,
       clusterBy: detail.details.clusterBy.filter(given),
       grain: detail.details.grain.filter(given),
       typeFields: detail.details.typeFields.filter((one) => given(one.field)),

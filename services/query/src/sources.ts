@@ -9,6 +9,7 @@ import {
   type GroupAsk,
   groupForm,
   groupName,
+  isPseudoColumn,
   type MeasureAsk,
   measureSql,
   type SourceAsk,
@@ -39,6 +40,11 @@ export interface ResourceSource {
   sight: Sight;
   /** Before Clearance, the Hidden Fields in its Sight, for its Owner Unit and the Data Team; a Lens reads none (DEC-RC-50). */
   hidden: string[];
+  /**
+   * The pseudo-columns of the partitioning of its table, such as `_PARTITIONTIME`: its Source CTE reads one the SQL
+   * names, as it is, whatever the Clearance (DEC-SR-59 (3)). None where catalogue did not say.
+   */
+  pseudo?: string[];
   classifications: ClassificationLook[];
 }
 
@@ -221,9 +227,11 @@ export interface WrittenSources {
 
 /**
  * The Source CTEs for whoever runs (FR-SR-79, FR-SR-83): each checked on their Sight first; one that asks more than they
- * get is not written, and says why. A Resource they do not see is left to the Pre-flight, which says so.
+ * get is not written, and says why. A Resource they do not see is left to the Pre-flight, which says so. Each also reads
+ * the pseudo-columns of the partitioning of its table that `sql`, the SQL that reads them, names (DEC-SR-59 (3)): only
+ * those, as BigQuery refuses a column of a result named so, which `select *` would then give.
  */
-export function writeSources(asks: readonly SourceAsk[], factsOf: (resource: string) => ResourceSource | null | undefined): WrittenSources {
+export function writeSources(asks: readonly SourceAsk[], factsOf: (resource: string) => ResourceSource | null | undefined, sql = ''): WrittenSources {
   const written: WrittenSources = { ctes: [], parameters: [], hashes: false, problems: [] };
   asks.forEach((ask, index) => {
     const facts = factsOf(ask.resource);
@@ -238,6 +246,7 @@ export function writeSources(asks: readonly SourceAsk[], factsOf: (resource: str
         ask,
         sight: facts.sight,
         key: facts.fullName,
+        pseudo: namesIn(sql, facts.pseudo ?? []),
         fields: facts.fields,
         classifications: facts.classifications,
         collection: facts.collectionId ?? '',
@@ -255,9 +264,10 @@ export function writeSources(asks: readonly SourceAsk[], factsOf: (resource: str
 
 /**
  * A Source CTE as a check without a runner writes it (FR-SR-52): its fields from its table, in the type its form gives
- * them, every row. It tells whether the tables and fields it reads are still there, never what anyone may read.
+ * them, every row, and the pseudo-columns of its table it reads (DEC-SR-59 (3)). It tells whether the tables and fields
+ * it reads are still there, never what anyone may read.
  */
-export function shapeCte(ask: SourceAsk, fullName: string): { name: string; sql: string } {
+export function shapeCte(ask: SourceAsk, fullName: string, pseudo: readonly string[] = []): { name: string; sql: string } {
   const inForm = (field: string, form: GrantForm, name: string): string => {
     const column = columnName(field);
     if (form !== 'view') return `cast(${column} as string) as ${name}`;
@@ -270,7 +280,10 @@ export function shapeCte(ask: SourceAsk, fullName: string): { name: string; sql:
       : inForm(one.field, groupForm(one), columnName(groupName(one)));
   const select = ask.totals
     ? [...ask.totals.groupBy.map(grouped), ...ask.totals.measures.map((one) => `${measureSql(one)} as ${columnName(one.as)}`)]
-    : ask.fields.map((one) => inForm(one.field, one.form, columnName(one.field)));
+    : [
+        ...ask.fields.map((one) => inForm(one.field, one.form, columnName(one.field))),
+        ...[...new Set(pseudo.map((name) => name.toUpperCase()))].filter((name) => isPseudoColumn(name) && !ask.fields.some((one) => one.field.toUpperCase() === name)),
+      ];
   const group = ask.totals && ask.totals.groupBy.length > 0 ? `\n  group by ${ask.totals.groupBy.map((_, index) => index + 1).join(', ')}` : '';
   return { name: ask.name, sql: `${ask.name} as (\n  select\n    ${select.join(',\n    ')}\n  from \`${fullName.replace(/[`\\]/g, '')}\`${group}\n)` };
 }

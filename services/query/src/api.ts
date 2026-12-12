@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { ExcelKeyExchanger, ServiceCallerVerifier, TokenVerifier } from '@datahub/auth';
 import { can, rangesOf, reach } from '@datahub/contracts';
 import { kindOf } from '@datahub/contracts/model-types';
-import type { SourceAsk } from '@datahub/contracts/source-cte';
+import { pseudoColumnsOf, type SourceAsk } from '@datahub/contracts/source-cte';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { forbidden, ownerUnitsOf, permissionsOf } from './access.js';
 import { type BigQuery, BigQueryRefused, BigQueryUnavailable, type Finished, type Page, ResultExpired } from './bigquery.js';
@@ -839,7 +839,7 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
         // The check without its User reads the shape of its Source CTEs: the tables and fields they read (FR-SR-52).
         const shapes = sent.asked.flatMap((ask) => {
           const resource = resources.find((entry) => entry.named.id === ask.resource)?.resource;
-          return resource ? [shapeCte(ask, resource.fullName)] : [];
+          return resource ? [shapeCte(ask, resource.fullName, namesIn(run.sql, pseudoColumnsOf(resource.partition)))] : [];
         });
         await queries.keepCheck(query.id, assemble(ownCase(run.sql, resources, checked.tables), shapes).sql, run.parameters, through);
         return query.broken ? upkeep.query(query, null, request.log) : query;
@@ -1357,9 +1357,10 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
       return { sql: plain.sql, offset: 0, lines: numbered(plain), ctes: [], parameters: [] };
     }
     try {
-      const asked = sourcesRead(bind(query.sql, query.parameters).sql, query.sources);
+      const bound = bind(query.sql, query.parameters).sql;
+      const asked = sourcesRead(bound, query.sources);
       const sourced = await sourcedFor(request, asked);
-      const written = writeSources(asked, (id) => sourced.facts.get(id));
+      const written = writeSources(asked, (id) => sourced.facts.get(id), bound);
       const problems = [
         ...query.resources.flatMap((named) =>
           asked.some((ask) => ask.resource === named.id) && !sourced.facts.get(named.id) ? [{ kind: 'notVisible' as const, resource: { id: named.id, displayName: named.displayName } }] : [],

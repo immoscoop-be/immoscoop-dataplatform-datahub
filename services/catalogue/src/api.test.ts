@@ -1545,7 +1545,7 @@ describe.skipIf(!url)('the routes of Collections', () => {
       // Clearance, what a colleague sees today: the Owner Unit every field, a colleague none of its Hidden Fields.
       const source = async (who: typeof an) => (await who('GET', `/resources/${offers}/source`)).json().source;
       const ours = await source(an);
-      expect(ours).toMatchObject({ resource: offers, collectionId: collection.id, started: false, classifications: [] });
+      expect(ours).toMatchObject({ resource: offers, collectionId: collection.id, started: false, classifications: [], pseudo: [] });
       expect(ours.fullName).toMatch(/offers$/);
       expect(ours.fields).toEqual([
         { name: 'offers_id', type: 'STRING' },

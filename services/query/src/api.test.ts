@@ -3,6 +3,7 @@ import { TokenError } from '@datahub/auth';
 import { createTestIssuer, type TestIssuer } from '@datahub/auth/testing';
 import { type Permissions, type StartingGroup, startingPermissions } from '@datahub/contracts';
 import type { Sight } from '@datahub/contracts/clearance';
+import { pseudoColumnsOf } from '@datahub/contracts/source-cte';
 import { createDatabase, migrate, type Database } from '@datahub/db';
 import type { FastifyInstance } from 'fastify';
 import { sql } from 'kysely';
@@ -60,6 +61,8 @@ const SECRET: QueryResource = { ...SOURCES, id: '8b3e4d6a-0c3f-4e5a-9b42-3d4e5f6
 const DRAFT: QueryResource = { ...SOURCES, id: '9c4f5e7b-1d4a-4f6b-8c53-4e5f6a7b8c93', key: `${PROJECT}.dbt_prod_stacks.draft_leads`, fullName: `${PROJECT}.dbt_prod_stacks.draft_leads`, displayName: 'Draft leads', collectionId: AN_WORK, published: false };
 /** A Resource of Credit leads with a Hidden Field, as its Owner Unit sees it (DEC-RC-46); see hidingFor. */
 const HIDING: QueryResource = { ...WEEKLY, id: 'ad5e6f8c-2e5b-4a7c-9d64-5f6a7b8c9da4', key: `${PROJECT}.dbt_prod_stacks.leads_with_phone`, fullName: `${PROJECT}.dbt_prod_stacks.leads_with_phone`, displayName: 'Leads with phone', keyFields: [] };
+/** Lead events, of Credit leads, partitioned by the time its rows were loaded: it has `_PARTITIONTIME` (DEC-SR-59 (3)). */
+const EVENTS: QueryResource = { ...SOURCES, id: 'be6f7a9d-3f6c-4b8d-8e75-6a7b8c9daeb5', key: `${PROJECT}.dbt_prod_stacks.lead_events`, fullName: `${PROJECT}.dbt_prod_stacks.lead_events`, displayName: 'Lead events', partition: { field: '_PARTITIONTIME', unit: 'day' } };
 /** Tables Data Hub knows from its dbt projects, as registry answers a power user (FR-SR-56): a staging model, no Resource; and one an exposure makes a Resource. */
 const STG: KnownTable = { key: `${PROJECT}.dbt_prod_staging.stg_oltp__leads`, fullName: `${PROJECT}.dbt_prod_staging.STG_OLTP__Leads`, name: 'stg_oltp__leads', resourceType: 'model', layer: 'staging', projectId: '9367', projectName: 'dbt-prod', resource: false, partition: { field: 'created_date', unit: 'day' },
   columns: [{ name: 'lead_id', dataType: 'STRING', description: '' }, { name: 'created_date', dataType: 'DATE', description: '' }] };
@@ -399,6 +402,7 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
         fields: resource.fields.filter((field) => offered.some((one) => one.field === field.name)).map((field) => ({ name: field.name, type: field.dataType ?? '' })),
         sight: { ...sight, fields: offered },
         hidden: cleared ? [] : resource.fields.filter((field) => field.hidden && offered.some((one) => one.field === field.name)).map((field) => field.name),
+        pseudo: pseudoColumnsOf(resource.partition),
         classifications: [{ name: 'personal-data', mask: 'firstLetterAndDomain', hash: 'own' }],
       };
     },
@@ -420,7 +424,7 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
       const ids = visible.get(authorization);
       if (ids === null) throw new CatalogueUnavailable('down');
       if (id === HIDING.id) return ids?.includes(id) ? hidingFor(authorization) : null;
-      return ids?.includes(id) ? ([WEEKLY, SOURCES, SECRET, DRAFT].find((resource) => resource.id === id) ?? null) : null;
+      return ids?.includes(id) ? ([WEEKLY, SOURCES, SECRET, DRAFT, EVENTS].find((resource) => resource.id === id) ?? null) : null;
     },
     async requests(queryId, authorization, subjectKind = 'query') {
       if (visible.get(authorization) === null) throw new CatalogueUnavailable('down');
@@ -2569,6 +2573,28 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
       const run = await database.db.selectFrom('runs').select(['sources', 'parameters']).where('queryId', '=', query.id).executeTakeFirstOrThrow();
       expect(run.sources).toEqual(hashed);
       expect(JSON.stringify(run)).not.toContain('a-test-key-of-hashes');
+    });
+
+    it('reads the pseudo-columns of the partitioning of its table through its Source CTE, as they are, whatever the Clearance (DEC-SR-59 (3))', async () => {
+      const before = visible.get(an);
+      visible.set(an, [...(before ?? []), EVENTS.id]);
+      try {
+        const loaded = `select lead_source, _PARTITIONTIME as loaded_at\nfrom lead_events\nwhere _PARTITIONTIME >= timestamp('2026-09-01')`;
+        const query = (await call(an, 'POST', '/queries', { name: 'Loaded since September', resources: [EVENTS.id], sql: loaded })).json().query as { id: string };
+        sights.set(`${EVENTS.id} ${an}`, { ...cleared('masked'), resource: EVENTS.id });
+        const masked = [{ name: 'lead_events', resource: EVENTS.id, rows: [], fields: [{ field: 'lead_source', form: 'masked' }] }];
+        expect((await call(an, 'PATCH', `/queries/${query.id}`, { sources: masked })).statusCode).toBe(200);
+        expect((await call(an, 'POST', `/queries/${query.id}/preflight`, { sql: loaded })).json().preflight).toMatchObject({ runnable: true, problems: [] });
+        expect((await call(an, 'POST', `/queries/${query.id}/runs`, { sql: loaded })).statusCode).toBe(201);
+        const sent = fake.runs.at(-1)?.sql ?? '';
+        expect(sent).toMatch(/\n {4}.*lead_source.* as lead_source,\n {4}_PARTITIONTIME\n {2}from `immoscoop-dataplatform\.dbt_prod_stacks\.lead_events`\n/);
+        // Show SQL writes it the same, and no field left out comes in with it.
+        const shown = (await call(an, 'GET', `/queries/${query.id}/sql`)).json();
+        expect(shown.sql).toBe(sent);
+        expect(shown.sql).not.toMatch(/\bweek_start\b/);
+      } finally {
+        visible.set(an, before ?? []);
+      }
     });
 
     it('refuses a Key in its SQL, and a CTE of its own named as a Source CTE (FR-SR-79)', async () => {
