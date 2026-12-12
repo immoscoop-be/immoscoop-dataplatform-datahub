@@ -215,6 +215,8 @@ The section EDA, Start the EDA on a Resource, and every change and run on an EDA
 
 *Note of 2026-12-05: the section EDA is turned off ([DEC-ED-114](#dec-ed-114)). `eda.use` gates the tab EDA of a Resource instead, with Start the EDA on its maturity ladder: a User without it sees neither, and an address of the first EDA leads them to the Overview of the Resource ([TR-ED-25](../technical/15-eda.md#tr-ed-25)).*
 
+*Note of 2026-12-12: only the Owner Unit and the Data Team run the EDA-Probes of a Resource ([DEC-SR-60](04-stacks-and-resources.md#dec-sr-60)). `eda.use` now gives the tab EDA, Start the EDA and every run and read of an EDA-Probe only on the Resources of the Owner Units of the User, or on every Resource they see for a User in the Data Team; on any other Resource they see the page as a User without `eda.use` does, and eda and query refuse them ([TR-SR-73](../technical/04-stacks-and-resources.md#tr-sr-73)). The Level, Explored included, everyone still sees ([OP-SR-40](04-stacks-and-resources.md#op-sr-40)).*
+
 <a id="fr-ed-02"></a>
 ### FR-ED-02 · Start the EDA of a Resource from its maturity ladder
 
@@ -369,6 +371,8 @@ For a User with Explore Resources, Claude reads the EDA of a Resource (`get_eda`
 
 **Makes easy:** asking Claude where an EDA stands and what to look at first. **Makes hard:** taking an EDA for done because a few of its results read well.
 
+*Note of 2026-12-12: Claude reads the EDA of a Resource only for a User in its Owner Unit or the Data Team ([DEC-SR-60](04-stacks-and-resources.md#dec-sr-60)); for anyone else with Explore Resources, Data Hub refuses it, and Claude says so and reads nothing of it ([TR-SR-73](../technical/04-stacks-and-resources.md#tr-sr-73)).*
+
 <a id="fr-ed-16"></a>
 ### FR-ED-16 · Claude runs an EDA-Probe as the User
 
@@ -377,6 +381,8 @@ For a User with Explore Resources, Claude reads the EDA of a Resource (`get_eda`
 Claude runs an EDA-Probe Data Hub runs (`run_eda_probe`), on the fields it is set on or those the User names, through the same service as the web app and as the User ([FR-ED-06](#fr-ed-06)). Within what runs freely it runs, the EDA-Probe is added when it was not, and the frame shows its conclusion and its result per field. From there up to what the User may approve, the frame asks the User to approve it, which Claude cannot do; above that it does not run. The User gives the reading of a result with the buttons in the frame, or in Data Hub; Claude never gives it. Starting an EDA stays in Data Hub.
 
 **Makes easy:** running an EDA-Probe again from a conversation, after a fix. **Makes hard:** Claude reading a result for the User, or running past what the User may run.
+
+*Note of 2026-12-12: Claude runs an EDA-Probe only for a User in the Owner Unit of the Resource or the Data Team ([DEC-SR-60](04-stacks-and-resources.md#dec-sr-60), [TR-SR-73](../technical/04-stacks-and-resources.md#tr-sr-73)).*
 
 <a id="fr-ed-17"></a>
 ### FR-ED-17 · Distribution of categories

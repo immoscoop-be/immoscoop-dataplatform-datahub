@@ -186,6 +186,8 @@ When a Clearance is made, or its lines or holders change, catalogue works out in
 
 The name of a field they do not get never leaves catalogue in that answer: its partition, cluster columns, Grain, fields of its model type, mappings and the field a mapping starts from, Date Field and Key Fields are kept only where they name a field they get; a Note in force goes when it names another field; the changes, the descriptions from dbt that changed, the reports and the Key Fields the Owner Journey still asks a description of go when they are about one. The Owner Unit and the Data Team, who see the Hidden Fields, and every User before Clearance started for the Collection, get the answer as before, without `cleared` or `gets`.
 
+*Note of 2026-12-12: a partition on a pseudo-column of the partitioning of its table, such as `_PARTITIONTIME`, names no field and is kept ([TR-SR-74](04-stacks-and-resources.md#tr-sr-74)).*
+
 <a id="tr-pl-23"></a>
 ### TR-PL-23 · A published Resource that moved reaches the other Clearances of its new Collection from its Confirmation there
 

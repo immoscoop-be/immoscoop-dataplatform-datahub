@@ -274,6 +274,8 @@ For each row, then each field, the form is the more closed of the most open gran
 **Makes easy:** knowing why someone sees a field as they do, and through which Clearance.
 **Makes hard:** a grant slipping past a ceiling meant for its holder; a Preview, a query and an Excel feed that answer differently.
 
+*Note of 2026-12-12: a colleague's Preview reads through the Source CTE of the Resource, as their queries do; its Owner Unit and the Data Team, whom `.owner` and `.datateam` give every field as it is, preview the whole table ([DEC-SR-60](04-stacks-and-resources.md#dec-sr-60), [TR-SR-72](../technical/04-stacks-and-resources.md#tr-sr-72)). A pseudo-column of the partitioning of a table names no field and comes as it is, whatever the Clearance ([DEC-SR-59](04-stacks-and-resources.md#dec-sr-59), [TR-SR-74](../technical/04-stacks-and-resources.md#tr-sr-74)).*
+
 <a id="fr-pl-24"></a>
 ### FR-PL-24 · Only in totals
 
@@ -476,7 +478,7 @@ Who sees a Lens runs it, with its Parameters, on its page, in Claude and in Exce
 
 | Key | Permission: what it allows | Values | Today | Admin | Business analyst | Lens user |
 | --- | --- | --- | --- | --- | --- | --- |
-| `eda.use` | Explore Resources: see the tab EDA of a Resource, which took the place of the section EDA ([DEC-ED-114](15-eda.md#dec-ed-114)), start the EDA of a Resource they see at 3 · Confirmed or above, and add, run and read its EDA-Probes ([FR-ED-01](15-eda.md#fr-ed-01)) | – | Nobody | yes | no | no |
+| `eda.use` | Explore Resources: see the tab EDA of a Resource, which took the place of the section EDA ([DEC-ED-114](15-eda.md#dec-ed-114)), start the EDA of a Resource they see at 3 · Confirmed or above, and add, run and read its EDA-Probes ([FR-ED-01](15-eda.md#fr-ed-01)); only on a Resource of their Owner Units, or on any for the Data Team ([DEC-SR-60](04-stacks-and-resources.md#dec-sr-60)) | – | Nobody | yes | no | no |
 
 ### Monitoring
 

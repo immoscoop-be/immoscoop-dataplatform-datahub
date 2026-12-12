@@ -194,6 +194,8 @@ A Preview reads the Resource as query writes it, never SQL of the User: its fiel
 
 The previews of a Resource by a User are one query of the kind `preview`, named "Preview · " with the Display Name of the Resource, made with its first preview, kept one per User and Resource by a unique index; each preview is a run of it, in the Query Log with its Query ID, and the values query a run with the purpose `values` ([TR-SR-17](#tr-sr-17)). So the panel of Query lists the previews of the User as one query, marked so.
 
+*Note of 2026-12-12: what a Preview reads now depends on who runs it: the whole table for the Owner Unit of the Resource and the Data Team, its Source CTE for a colleague, with a window and choices only on what they get as it is ([TR-SR-72](#tr-sr-72)). The window on `_PARTITIONTIME` is a `TIMESTAMP`, on `_PARTITIONDATE` a `DATE` ([TR-SR-74](#tr-sr-74)).*
+
 <a id="tr-sr-20"></a>
 ### TR-SR-20 · The size and partitions of a Resource
 
@@ -563,6 +565,8 @@ A new query (`POST /queries`, [TR-SR-17](#tr-sr-17)) selects the visible fields 
 
 `GET /resources/{id}/readers?fields=` gives the Owner Unit and the Data Team (`403` otherwise) the Lenses whose SQL names one of the fields as a word, with their names and pages, and how many queries of other Users, not previews, ran in the last 90 days with SQL that names one: what Columns says before it hides ([FR-RC-60](../functional/05-resource-card.md#fr-rc-60)).
 
+*Note of 2026-12-12: the Preview of a colleague no longer reads the subquery of the visible fields: it reads the Source CTE of the Resource, which before Clearance gives the same fields, each as it is ([TR-SR-72](#tr-sr-72)). For the Owner Unit and the Data Team it reads every field, with `hidden`, as before.*
+
 <a id="tr-sr-54"></a>
 ### TR-SR-54 · The web app and the MCP server show Hidden Fields to who may see them
 
@@ -587,6 +591,8 @@ The MCP server gives in `get_resource` every field the User may see, and for the
 
 *Note of 2026-12-12: totals also count rows and group a date per day, week or month, and a line in totals may name the finest period of a date, as [TR-SR-69](#tr-sr-69).*
 
+*Note of 2026-12-12: `writeSourceCte` also writes, after the fields of a Source CTE in rows, the pseudo-columns of the partitioning of its table it is given, as they are, and refuses any other name ([TR-SR-74](#tr-sr-74)).*
+
 <a id="tr-sr-56"></a>
 ### TR-SR-56 · catalogue gives query what it writes a Source CTE from, for who runs
 
@@ -595,6 +601,8 @@ The MCP server gives in `get_resource` every field the User may see, and for the
 `GET /resources/{id}/source` of catalogue answers, with the token of the User who runs, as a Lens too runs for whoever runs it: the Key of the Resource, the full name of its table in its own case, its Collection, whether Clearance started for it, the fields they are offered with their types, their `Sight` and the looks of the Classifications of the Collection. Where Clearance started, the `Sight` comes from the one function of Clearance ([TR-PL-11](12-permissions-and-library-cards.md#tr-pl-11)) for the runner as `runnerOf` makes them; before, it is what a colleague sees today ([DEC-SR-56](../functional/04-stacks-and-resources.md#dec-sr-56)): every field `common`, granted as it is on every row, its Hidden Fields Not Offered to whoever is outside its Owner Unit and the Data Team. A field Not Offered is left out of both the fields and the `Sight`, so that its name never leaves catalogue; before Clearance, `hidden` names the Hidden Fields in the `Sight` of the Owner Unit and the Data Team, which no Lens reads ([TR-SR-61](#tr-sr-61)). A Resource the User does not see is not found.
 
 *Note of 2026-12-11: each look of a Classification also says whether it is personal data, so that the line of the Resource at the top of the SQL gives its fields the form word ([FR-SR-80](../functional/04-stacks-and-resources.md#fr-sr-80)).*
+
+*Note of 2026-12-12: the Source also names, in `pseudo`, the pseudo-columns of the partitioning of the table of the Resource ([TR-SR-74](#tr-sr-74)), and the Preview of a colleague is written from it ([TR-SR-72](#tr-sr-72)).*
 
 <a id="tr-sr-57"></a>
 ### TR-SR-57 · query keeps the Source CTEs of each query, Lens and run
@@ -639,6 +647,8 @@ Before the dry run of a Pre-flight, a run, a run of a Lens and its Excel feed, q
 **Status:** Implemented · **Realises:** [FR-SR-87](../functional/04-stacks-and-resources.md#fr-sr-87), [DEC-SR-54](../functional/04-stacks-and-resources.md#dec-sr-54)
 
 `GET /runs/{ref}/rows` checks what the run asked, its kept Source CTEs, with the Source of each Resource for who opens it now, as a run is checked ([TR-SR-61](#tr-sr-61)); a run of before Source CTEs asked what its SQL names of every field of its Resources, Hidden Fields included. When one asks more than they get, or a Resource is no longer seen, it answers 403 `not_cleared` with the problems, and no rows; they come back once their Clearances give it again, while BigQuery keeps the result. A Preview and an EDA-Probe are read as before ([OP-SR-31](../functional/04-stacks-and-resources.md#op-sr-31)).
+
+*Note of 2026-12-12: the rows of the run of a Preview are checked so too, unless who opens it is in the Owner Unit of its Resource or the Data Team now ([TR-SR-72](#tr-sr-72)); those of a run of an EDA-Probe show only to who explores each Resource it read now, and answer 403 `forbidden` to anyone else ([TR-SR-73](#tr-sr-73)).*
 
 <a id="tr-sr-63"></a>
 ### TR-SR-63 · Show SQL gives the SQL BigQuery gets, with both line numbers
@@ -704,3 +714,36 @@ On the line of a Resource of a query its User may change ([TR-SR-68](#tr-sr-68))
 **Status:** Implemented · **Realises:** [FR-SR-79](../functional/04-stacks-and-resources.md#fr-sr-79), [FR-SR-58](../functional/04-stacks-and-resources.md#fr-sr-58), [DEC-UX-454](../../design/principles.md#dec-ux-454), [DEC-UX-260](../../design/principles.md#dec-ux-260), [DEC-UX-224](../../design/principles.md#dec-ux-224)
 
 `QueryPage.svelte` puts the button of the Lenses on the Resources of a query in the row of its title, after the Project, for every query that is no Lens or Preview; the row above the lines of its Resources is gone. For a User with `queries.outside`, Add a Resource, the last of those lines, opens a list (`screens/SourcePick.svelte`): A Resource, which opens the sheet of a new set, greyed at 10 Resources; Find a table, which opens the search of [FR-SR-58](../functional/04-stacks-and-resources.md#fr-sr-58); and under "Read outside Data Hub" each table outside Data Hub the SQL reads, with its layer and dbt project, which opens it in `OutsideTableWindow.svelte` ([TR-SR-39](#tr-sr-39)), and a note that such a table reads past every Clearance. For that, the tables of the Pre-flight also carry `projectName`, the dbt project of the table, null for a table only BigQuery knows. Without `queries.outside`, Add a Resource opens the sheet at once. A table in the SQL that is no Resource of the query is said in the bar, with "Start a new query with it". What the drawing does not say is built as [OP-UX-191](../../design/principles.md#op-ux-191).
+
+<a id="tr-sr-72"></a>
+### TR-SR-72 · The Preview reads the whole table for its Owner Unit and the Data Team, and a Source CTE for a colleague
+
+**Status:** Implemented · **Realises:** [DEC-SR-60](../functional/04-stacks-and-resources.md#dec-sr-60), [FR-SR-38](../functional/04-stacks-and-resources.md#fr-sr-38), [FR-SR-87](../functional/04-stacks-and-resources.md#fr-sr-87), [FR-PL-23](../functional/12-permissions-and-library-cards.md#fr-pl-23)
+
+`ownerUnitOrDataTeam` of `@datahub/contracts/permissions` reads the reach of `.owner` and `.datateam` ([TR-PL-14](12-permissions-and-library-cards.md#tr-pl-14)) from the Groups and Permissions of the Access Token: a User in the Group that is the Owner Unit of the Collection of a Resource, or one who holds `resources.assign`, the Permission of the Data Admins (`DATA_TEAM_PERMISSION`). For them, the Preview of a Resource reads its table, every field as it is, as before ([TR-SR-19](#tr-sr-19), [TR-SR-53](#tr-sr-53)). For anyone else, query asks catalogue for the Source of the Resource for them ([TR-SR-56](#tr-sr-56)), and the Preview reads one Source CTE, named after the table of its Key, without a Filter: each field they get in one form on every row they see, as it is, masked or hashed (`formOnEveryRow`, as catalogue keeps the fields of a Resource for a colleague, [TR-PL-22](12-permissions-and-library-cards.md#tr-pl-22)), in the order of the Resource. A field they get only on some rows, only in totals or not at all is left out, and so are the rows they do not see. Before Clearance started for its Collection, that is every field but the Hidden Fields, each as it is: a colleague sees what they saw before.
+
+The Pre-flight, the run, the values of the choices and a Request check that Source CTE for them and write it before the SQL of the Preview, as for a query ([TR-SR-60](#tr-sr-60), [TR-SR-61](#tr-sr-61)). A run keeps it ([TR-SR-57](#tr-sr-57)), so that its rows show only to who gets it now, and the list of runs says so with `notCleared` ([TR-SR-62](#tr-sr-62), [TR-SR-67](#tr-sr-67)); the run of a Preview shows its rows to whoever is in the Owner Unit or the Data Team now, and a run of a Preview of before Source CTEs is checked for anyone else as a run of a query of before. The window filters and sorts on the partition column only where a colleague gets it as it is, or where it is a pseudo-column of the partitioning ([TR-SR-74](#tr-sr-74)), typed `TIMESTAMP` for `_PARTITIONTIME` and `DATE` for `_PARTITIONDATE`; otherwise their Preview reads without a window, unsorted ([OP-SR-39](../functional/04-stacks-and-resources.md#op-sr-39)). Their choices are the fields they get as it is, the values read through the Source CTE from the rows they see. A colleague who gets no field of its rows, such as one who sees the Resource in totals only, gets no window and no choices, and a Pre-flight that does not run, with the problem `clearance` of reason `totals`, which names what they get, `totals` or `none`; a run or a Request of it answers 409 `not_runnable` with that Pre-flight, and the web app says that it cannot run as it is ([OP-UX-193](../../design/principles.md#op-ux-193)).
+
+<a id="tr-sr-73"></a>
+### TR-SR-73 · Who holds eda.use and is in the Owner Unit or the Data Team explores a Resource
+
+**Status:** Implemented · **Realises:** [DEC-SR-60](../functional/04-stacks-and-resources.md#dec-sr-60), [FR-ED-01](../functional/15-eda.md#fr-ed-01), [FR-ED-15](../functional/15-eda.md#fr-ed-15), [FR-ED-16](../functional/15-eda.md#fr-ed-16), [DEC-PL-10](../functional/12-permissions-and-library-cards.md#dec-pl-10)
+
+[DEC-SR-60](../functional/04-stacks-and-resources.md#dec-sr-60) is built as: a User runs the EDA-Probes of a Resource, and reads what they found, when they hold `eda.use` and are in its Owner Unit or the Data Team, as `ownerUnitOrDataTeam` reads them ([TR-SR-72](#tr-sr-72)); `explores` of `@datahub/contracts/permissions` says so for one Resource. `eda.use` alone no longer reaches every Resource the User sees. The EDA-Probes still read the table itself, as before; that they still leave its Hidden Fields out is [OP-SR-40](../functional/04-stacks-and-resources.md#op-sr-40) (4).
+
+- **query** checks it in `POST /resources/{id}/eda/runs` and `POST /resources/{id}/eda/query`, for the Resource and for each list of Relationships hold, after `eda.use` and before anything is read, and in `GET /runs/{ref}/rows` for a run of an EDA-Probe, for every Resource it read, now. The Owner Unit comes from catalogue with the token of the User.
+- **eda** checks it on every route on a Resource, after the Resource is found: the Owner Unit is that of its Collection, as catalogue gives it with the token of the User (`ownerUnitId`). A list of Relationships hold the User does not explore is no list for them, as one they no longer see ([TR-ED-16](15-eda.md#tr-ed-16)).
+- Both answer 403 `forbidden` without a `permission`, as no Permission they could be given makes them explore a Resource outside their Owner Units, so that the web app does not renew their Access Token for it ([EC-PL-01](../functional/12-permissions-and-library-cards.md#ec-pl-01)).
+- **The web app** shows the tab EDA of a Resource, Start the EDA on its maturity ladder and its EDA there only to who explores it, from the Groups of the User and the Owner Unit of its Collection; anyone else sees the page of the Resource as a User without `eda.use` does, an address of its tab EDA leading to its Overview ([TR-ED-25](15-eda.md#tr-ed-25)). A query opened from an EDA-Probe asks when it ran only while its User explores its Resource; a 403 says nothing. The sentence of `eda.use` in Admin names the Owner Units and the Data Team.
+- **mcp** still lists the EDA tools for a User with `eda.use` ([TR-ED-10](15-eda.md#tr-ed-10)); its rule on the EDA says that only the Owner Unit and the Data Team explore a Resource, on its whole table, and that Claude says so and reads nothing of it when Data Hub refuses. What the Permission group of a User outside the Data Team allows says that they explore the Resources of their Owner Units. `get_eda`, `show_eda` and `run_eda_probe` pass the 403 on as "Data Hub refused (forbidden): …".
+
+What it leaves as it was, the Level 4 · Explored, the Notes from a result of an EDA-Probe, the list of lists and the Hidden Fields, is [OP-SR-40](../functional/04-stacks-and-resources.md#op-sr-40).
+
+<a id="tr-sr-74"></a>
+### TR-SR-74 · A Source CTE reads the pseudo-columns of the partitioning of its table that the SQL names
+
+**Status:** Implemented · **Realises:** [DEC-SR-59](../functional/04-stacks-and-resources.md#dec-sr-59), [FR-SR-79](../functional/04-stacks-and-resources.md#fr-sr-79)
+
+`@datahub/contracts/source-cte` knows the pseudo-columns of a partitioning, `PSEUDO_COLUMNS`: `_PARTITIONTIME`, a `TIMESTAMP`, of a table partitioned by the time its rows were loaded, and `_PARTITIONDATE`, a `DATE`, beside it where that is per day or the unit is not known (`pseudoColumnsOf`). They tell when a row was loaded, never what it holds. `writeSourceCte` ([TR-SR-55](#tr-sr-55)) takes them in `pseudo` and refuses any other name, so that no column left out of the fields comes in that way; it writes each after the fields of a Source CTE in rows, as it is and under its own name, whatever the Clearance, and none in a Source CTE in totals. catalogue gives them in `pseudo` with the Source of a Resource ([TR-SR-56](#tr-sr-56)), from its partition, and keeps such a partition on the Resource it gives a colleague, as it names no field ([TR-PL-22](12-permissions-and-library-cards.md#tr-pl-22)).
+
+query writes into a Source CTE only the pseudo-columns that the SQL which reads it names as a word (`namesIn`), as BigQuery refuses a column of a result named `_PARTITION…`, which `select *` over the Source CTE would then give ([OP-SR-38](../functional/04-stacks-and-resources.md#op-sr-38)): in the Pre-flight and the run, Show SQL ([TR-SR-63](#tr-sr-63)), the Preview ([TR-SR-72](#tr-sr-72)), and the check without a User, which reads the shape of a Source CTE with them (`shapeCte`, [TR-SR-61](#tr-sr-61)).

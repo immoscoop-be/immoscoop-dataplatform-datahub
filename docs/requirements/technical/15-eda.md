@@ -99,6 +99,8 @@ When every needed EDA-Probe of an EDA is complete, eda sets it to `explored` and
 
 `@datahub/contracts/permissions` gains `eda.use`, Explore Resources, in a part `eda` of its own after Lenses, without values: on in the starting group Admin, off in Business analyst and Lens user. identity's migration `0012-eda` sets it on in every Permission group that started as Admin and off in every other, as `0010-query-outside` did for `queries.outside` ([TR-SR-27](04-stacks-and-resources.md#tr-sr-27)). eda and query check it on every route; the web app shows the section EDA and Start the EDA only with it, and the Permission groups in Admin show it with its texts in English and Dutch.
 
+*Note of 2026-12-12: `eda.use` alone no longer reaches every Resource the User sees: eda and query also ask that they are in the Owner Unit of the Resource or the Data Team, and the web app shows the tab EDA only then ([TR-SR-73](04-stacks-and-resources.md#tr-sr-73)).*
+
 <a id="tr-ed-07"></a>
 ### TR-ED-07 · The web app has the section EDA
 
@@ -369,6 +371,8 @@ What stays: the results of the first EDA that a cell of edaV2 shows until its ED
 **Status:** Implemented · **Realises:** [FR-RC-61](../functional/05-resource-card.md#fr-rc-61), [DEC-RC-51](../functional/05-resource-card.md#dec-rc-51)
 
 eda takes the visible fields of a Resource from catalogue ([TR-SR-52](04-stacks-and-resources.md#tr-sr-52)). Add probe offers only those, an EDA-Setup counts its needed EDA-Probes on those, and an EDA-Probe set on a field hidden later does not run while it is hidden. What eda gives of an EDA leaves out, for everyone, the results on a Hidden Field; eda keeps them in its tables and gives them again once the field is shown.
+
+*Note of 2026-12-12: only the Owner Unit and the Data Team explore a Resource now ([TR-SR-73](04-stacks-and-resources.md#tr-sr-73)); that eda still leaves the Hidden Fields out for them, where [DEC-SR-60](../functional/04-stacks-and-resources.md#dec-sr-60) says the whole table, is [OP-SR-40](../functional/04-stacks-and-resources.md#op-sr-40).*
 
 ## Open points
 
