@@ -753,7 +753,7 @@ function lineSentence(change: LineChange, nameOf: (id: string) => string): strin
   if (after.kind !== 'totals') return '';
   switch (change.change) {
     case 'k':
-      return t('clearance.history.totals.k', { k: after.k });
+      return t('clearance.history.totals.k', { k: after.k, resource: on(after) });
     case 'groupBy':
       return t('clearance.history.totals.groupBy', { resource: on(after), fields: listed(after.groupBy) });
     case 'measures':

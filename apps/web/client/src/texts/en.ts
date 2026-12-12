@@ -4082,7 +4082,7 @@ export default {
   'clearance.history.rows.kept': 'kept the row filter to {resource}',
   'clearance.history.rows.off': 'took the row filter off {resource}',
   'clearance.history.line.fields': 'changed the fields of the line on {resources} to {fields}',
-  'clearance.history.totals.k': 'set the smallest group to {k}',
+  'clearance.history.totals.k': 'set the smallest group to {k} on the aggregate line on {resource}',
   'clearance.history.totals.groupBy': 'set the aggregate line on {resource} to group by {fields}',
   'clearance.history.totals.measures': 'set the measures of the aggregate line on {resource} to {measures}',
   'clearance.history.totals.filterOn': 'set the aggregate line on {resource} to filter on {fields}',

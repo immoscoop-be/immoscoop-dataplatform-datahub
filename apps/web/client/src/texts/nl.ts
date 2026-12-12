@@ -4081,7 +4081,7 @@ export default {
   'clearance.history.rows.kept': 'beperkte de rijfilter tot {resource}',
   'clearance.history.rows.off': 'haalde de rijfilter van {resource} weg',
   'clearance.history.line.fields': 'wijzigde de velden van de lijn op {resources} in {fields}',
-  'clearance.history.totals.k': 'zette de kleinste groep op {k}',
+  'clearance.history.totals.k': 'zette de kleinste groep van de lijn in totalen op {resource} op {k}',
   'clearance.history.totals.groupBy': 'liet de lijn in totalen op {resource} groeperen op {fields}',
   'clearance.history.totals.measures': 'wijzigde de maten van de lijn in totalen op {resource} in {measures}',
   'clearance.history.totals.filterOn': 'liet de lijn in totalen op {resource} filteren op {fields}',

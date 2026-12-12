@@ -313,7 +313,7 @@ describe('the History of a Clearance (DEC-PL-42)', () => {
     expect(said('COL-017', { before: [{ ...EMAIL, rows: [] }], after: [EMAIL] })).toEqual(['kept the row filter to Credit lead funnel']);
     expect(said('COL-017', { before: [EMAIL], after: [EMAIL, ON_RESPONSE] })).toEqual(['added the line on Lead response time']);
     expect(said('COL-017', { before: [], after: [TOTALS] })).toEqual(['added the aggregate line on Credit lead funnel']);
-    expect(said('COL-017', { before: [TOTALS], after: [{ ...TOTALS, k: 5 }] })).toEqual(['set the smallest group to 5']);
+    expect(said('COL-017', { before: [TOTALS], after: [{ ...TOTALS, k: 5 }] })).toEqual(['set the smallest group to 5 on the aggregate line on Credit lead funnel']);
     expect(said('COL-016', { holders: [], lines: [{ kind: 'block', resources: { every: true }, rows: [], fields: { only: [{ classification: 'customer-email' }] }, ceiling: 'masked' }] })).toEqual([
       'made it: every customer-email field at most masked',
     ]);
