@@ -139,6 +139,25 @@ describe('What members get (FR-PL-34, DEC-UX-456)', () => {
     ]);
   });
 
+  it('says a Data Admin already gets it, as Data Team, not through another Group (DEC-UX-461)', () => {
+    const admin = person({
+      collections: [
+        { id: 'c-leads', seesWithout: true, seesWith: true, throughOther: true, dataTeam: true, changes: [] },
+        { id: 'c-invoices', seesWithout: true, seesWith: true, throughOther: true, dataTeam: true, changes: [] },
+      ],
+    });
+    expect(texts(changeItems(admin, HELD, 'add', 'Sales BE'))).toEqual(['same Credit leads: nothing new, they already get it, as Data Team', 'same Invoices: nothing new, they already get it, as Data Team']);
+    expect(texts(changeItems(admin, HELD, 'remove', 'Sales BE'))).toEqual(['same Credit leads: nothing lost, they still get it, as Data Team', 'same Invoices: nothing lost, they still get it, as Data Team']);
+    expect(texts(changeItems(admin, HELD, 'add', 'Sales BE', true))).toEqual(['same Credit leads, nothing new', 'same Invoices, nothing new']);
+    setLanguage('nl');
+    try {
+      expect(texts(changeItems(admin, [LEADS], 'add', 'Sales BE'))).toEqual(['same Credit leads: niets nieuws, ze krijgen het al, als Data Team']);
+      expect(texts(changeItems(admin, [LEADS], 'remove', 'Sales BE'))).toEqual(['same Credit leads: niets kwijt, ze krijgen het nog, als Data Team']);
+    } finally {
+      setLanguage('en');
+    }
+  });
+
   it('names at most three fields, says a form taken away, and nothing for someone who can no longer sign in', () => {
     const fields = ['a', 'b', 'c', 'd', 'e'].map((field) => ({ field, personal: false, without: 'view' as const, with: 'none' as const, someRows: false, where: [] }));
     const many = person({ collections: [{ id: 'c-visits', seesWithout: true, seesWith: true, throughOther: false, dataTeam: false, changes: fields }] });

@@ -2815,6 +2815,8 @@ export default {
   'group.gets.same.addOther': 'nothing new, they already get it through another Group',
   'group.gets.same.remove': 'nothing lost, they still get it',
   'group.gets.same.removeOther': 'nothing lost, they still get it through another Group',
+  'group.gets.same.addDataTeam': 'nothing new, they already get it, as Data Team',
+  'group.gets.same.removeDataTeam': 'nothing lost, they still get it, as Data Team',
   'group.gets.nothing': 'Nothing changes in what they see.',
   'group.gets.gone': 'They can no longer sign in, so nothing changes in what they see.',
   'group.gets.firstSignIn': 'From their first sign-in:',

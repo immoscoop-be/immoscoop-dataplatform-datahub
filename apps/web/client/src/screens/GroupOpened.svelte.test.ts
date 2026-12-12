@@ -123,6 +123,18 @@ function changesOf(email: string): PersonChanges {
       ],
     };
   }
+  if (email === 'person.three@example.com') {
+    // A Data Admin, who gets everything through `.datateam`.
+    return {
+      ...base,
+      name: 'Person Three',
+      collections: [
+        { id: 'c-leads', seesWithout: true, seesWith: true, throughOther: true, dataTeam: true, changes: [] },
+        { id: 'c-visits', seesWithout: true, seesWith: true, throughOther: true, dataTeam: true, changes: [] },
+        { id: 'c-invoices', seesWithout: true, seesWith: true, throughOther: true, dataTeam: true, changes: [] },
+      ],
+    };
+  }
   return {
     ...base,
     name: 'Person One',
@@ -228,6 +240,16 @@ describe('What members get, on a Group opened (FR-PL-34, DEC-UX-456)', () => {
     expect(identity.addMember).toHaveBeenCalledWith('g-sales-be', 'person.one@example.com');
     await waitFor(() => expect(document.querySelector('.taken')).toBeNull());
     expect(screen.getByText('Person One')).toBeTruthy();
+  });
+
+  it('says of a Data Admin that they still get it, as Data Team, not through another Group (DEC-UX-461)', async () => {
+    setup();
+    await fireEvent.mouseEnter(screen.getByRole('button', { name: 'Take Person Three out of Sales BE' }).parentElement!);
+    await screen.findByRole('tooltip');
+    await waitFor(() =>
+      expect(lines('[role="tooltip"] .now li')).toEqual(['Credit leads: nothing lost, they still get it, as Data Team', 'Invoices: nothing lost, they still get it, as Data Team']),
+    );
+    expect(document.body.textContent).not.toMatch(/through another Group/);
   });
 
   it('asks before deleting it, with what its members lose through its Clearances', async () => {

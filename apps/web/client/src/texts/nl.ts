@@ -2814,6 +2814,8 @@ export default {
   'group.gets.same.addOther': 'niets nieuws, ze krijgen het al via een andere Group',
   'group.gets.same.remove': 'niets kwijt, ze krijgen het nog',
   'group.gets.same.removeOther': 'niets kwijt, ze krijgen het nog via een andere Group',
+  'group.gets.same.addDataTeam': 'niets nieuws, ze krijgen het al, als Data Team',
+  'group.gets.same.removeDataTeam': 'niets kwijt, ze krijgen het nog, als Data Team',
   'group.gets.nothing': 'Er verandert niets aan wat ze zien.',
   'group.gets.gone': 'Ze kunnen niet meer aanmelden, dus er verandert niets aan wat ze zien.',
   'group.gets.firstSignIn': 'Vanaf hun eerste aanmelding:',

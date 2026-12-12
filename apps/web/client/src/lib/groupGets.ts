@@ -76,7 +76,7 @@ export interface CollectionChange {
   /** Without the Group, another Group of theirs already gives them something here; it is never named. */
   throughOther: boolean;
   changes: FieldChange[];
-  /** They are a Data Admin, who gets everything through `.datateam`. */
+  /** They are a Data Admin, who gets everything through `.datateam`: said "as Data Team" (DEC-UX-461). */
   dataTeam: boolean;
 }
 
@@ -195,10 +195,10 @@ function changesSaid(changes: readonly FieldChange[], way: Way, gets: GroupGets)
 
 /**
  * What adding someone to the Group, or taking them out, changes for them, per Collection: what they gain or lose,
- * and, where it changes nothing, that they already get it, through another Group when that is so. A Collection new
- * to them, or gone for them, is said in the words of what the Group gives there; else field by field. What they lose
- * comes first, then what they gain, then what stays. Short, for the suggestions: "Credit leads, customer_email"; else
- * "Credit leads: customer_email", saying when the Group caps it.
+ * and, where it changes nothing, that they already get it, as Data Team for a Data Admin, or through another Group
+ * when that is so (DEC-UX-461). A Collection new to them, or gone for them, is said in the words of what the Group
+ * gives there; else field by field. What they lose comes first, then what they gain, then what stays. Short, for the
+ * suggestions: "Credit leads, customer_email"; else "Credit leads: customer_email", saying when the Group caps it.
  */
 export function changeItems(person: PersonChanges, held: readonly GroupGets[], way: Way, group: string, short = false): ChangeItem[] {
   if (!person.active) return [];
@@ -236,12 +236,16 @@ export function changeItems(person: PersonChanges, held: readonly GroupGets[], w
           ? 'group.gets.same.short'
           : 'group.gets.same.shortRemove'
         : way === 'add'
-          ? change.throughOther
-            ? 'group.gets.same.addOther'
-            : 'group.gets.same.add'
-          : change.throughOther
-            ? 'group.gets.same.removeOther'
-            : 'group.gets.same.remove';
+          ? change.dataTeam
+            ? 'group.gets.same.addDataTeam'
+            : change.throughOther
+              ? 'group.gets.same.addOther'
+              : 'group.gets.same.add'
+          : change.dataTeam
+            ? 'group.gets.same.removeDataTeam'
+            : change.throughOther
+              ? 'group.gets.same.removeOther'
+              : 'group.gets.same.remove';
       item('same', gets.name, t(same), false);
     }
   }
