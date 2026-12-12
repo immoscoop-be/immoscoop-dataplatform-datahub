@@ -728,6 +728,8 @@ The Preview offers a choice per Parameter of the Resource, such as the weeks or 
 
 *Note of 2026-12-12: the Owner Unit and the Data Team preview the whole table, every field as it is; a colleague's Preview reads the Source CTE of the Resource, each field in the form their Clearances give it on every row they see, the rest left out ([DEC-SR-60](#dec-sr-60), [TR-SR-72](../technical/04-stacks-and-resources.md#tr-sr-72)). Their window needs the partition column as it is, or a pseudo-column ([OP-SR-39](#op-sr-39)); their choices are the fields they get as it is. A colleague who sees the Resource in totals only has nothing to preview ([OP-UX-193](../../design/principles.md#op-ux-193)).*
 
+*Note of 2026-12-12, later: a colleague's Preview names the form of a column they get masked or hashed in its head, says in one line why it has no window, and tells one who sees the Resource in totals only so, with Open in Query, which opens a new query on it in totals ([DEC-UX-466](../../design/principles.md#dec-ux-466), [TR-SR-76](../technical/04-stacks-and-resources.md#tr-sr-76)); one who gets no field of it reads the words of the tab Columns ([OP-UX-196](../../design/principles.md#op-ux-196)).*
+
 
 <a id="fr-sr-39"></a>
 ### FR-SR-39 · A Resource shows how it is partitioned and clustered

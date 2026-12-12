@@ -406,6 +406,8 @@ Once Clearance started for its Collection, the tab Columns of a Resource shows a
 
 *Note of 2026-12-12: built as drawn, with catalogue giving a colleague only the fields they get ([TR-PL-22](../technical/12-permissions-and-library-cards.md#tr-pl-22)): the column What you get, a fingerprint on personal data, and the line above the table, in English and Dutch. A field whose form is not the same on every row, or that a colleague gets only in totals, is not drawn: the tab gives the most closed form a colleague gets on every row and leaves out a field not given on every row, until [OP-UX-180](../../design/principles.md#op-ux-180) is decided. The column Entity stays, and the pill Grain of the drawing is not built, for the same open point.*
 
+*Note of 2026-12-12, later: a field whose form differs per row, or that a colleague gets on some rows only or only in totals, is now listed with the words of Test, "differs per row" or "in totals", and its hover says which rows give which form; the column Entity stays and no pill Grain is added ([DEC-UX-465](../../design/principles.md#dec-ux-465), [TR-PL-27](../technical/12-permissions-and-library-cards.md#tr-pl-27)). Claude still reads only the fields a colleague gets in one form on every row ([OP-UX-197](../../design/principles.md#op-ux-197)).*
+
 <a id="fr-pl-34"></a>
 ### FR-PL-34 · The manager of a Group sees what its members get through it
 
