@@ -185,8 +185,11 @@ interface ResourceBody {
     fullName?: string;
     details?: { partition?: QueryResource['partition']; clusterBy?: string[]; partitionFilter?: QueryResource['partitionFilter'] };
     card?: { keyFields?: string[] };
-    /** Each with who hid it and when, for the Owner Unit and the Data Team; null when it is visible, and for anyone else. */
-    fields: (Omit<ResourceField, 'hidden'> & { hidden?: unknown })[];
+    /**
+     * Each with who hid it and when, for the Owner Unit and the Data Team; null when it is visible, and for anyone else.
+     * For a colleague once Clearance started, the form they get it in (FR-PL-33).
+     */
+    fields: (Omit<ResourceField, 'hidden'> & { hidden?: unknown; gets?: { form: string } })[];
     leftOut?: { name: string }[];
     hasHiddenFields?: boolean;
     canHideFields?: boolean;
@@ -355,14 +358,21 @@ export function createCatalogue(baseUrl: string, request: typeof fetch = fetch, 
       if (response.status === 404 || response.status === 400) return null;
       if (!response.ok) throw new CatalogueUnavailable(`catalogue answered ${response.status} for a Resource`);
       const { resource } = (await response.json()) as ResourceBody;
-      const fields = resource.fields.map(({ name, dataType, description, businessDescription, hidden }) => ({
-        name,
-        dataType,
-        description,
-        businessDescription,
-        hidden: hidden !== null && hidden !== undefined,
-      }));
-      const partition = resource.details?.partition ?? null;
+      // A field a colleague gets in a form that differs per row, or only in totals, is listed on their tab Columns
+      // (DEC-UX-465); a query reads it of no row as a field, so query leaves it out, and whatever names it, as before.
+      const rowWise = new Set(resource.fields.filter((field) => field.gets?.form === 'rows' || field.gets?.form === 'totals').map((field) => field.name));
+      const kept = (name: string) => !rowWise.has(name);
+      const fields = resource.fields
+        .filter((field) => kept(field.name))
+        .map(({ name, dataType, description, businessDescription, hidden }) => ({
+          name,
+          dataType,
+          description,
+          businessDescription,
+          hidden: hidden !== null && hidden !== undefined,
+        }));
+      const given = resource.details?.partition ?? null;
+      const partition = given && kept(given.field) ? given : null;
       const leftOut = (resource.leftOut ?? []).map((column) => column.name);
       const hasHiddenFields = resource.hasHiddenFields === true;
       // The Owner Unit and the Data Team get each Hidden Field, marked; anyone else gets none of them, so that a
@@ -378,10 +388,10 @@ export function createCatalogue(baseUrl: string, request: typeof fetch = fetch, 
         deprecated: resource.deprecated,
         published: resource.published === true,
         partition,
-        clusterBy: resource.details?.clusterBy ?? [],
-        partitionFilter: resource.details?.partition ? (resource.details.partitionFilter ?? 'none') : 'none',
+        clusterBy: (resource.details?.clusterBy ?? []).filter(kept),
+        partitionFilter: partition ? (resource.details?.partitionFilter ?? 'none') : 'none',
         fields,
-        keyFields: resource.card?.keyFields ?? [],
+        keyFields: (resource.card?.keyFields ?? []).filter(kept),
         leftOut,
         hasHiddenFields,
         canHideFields: resource.canHideFields === true,

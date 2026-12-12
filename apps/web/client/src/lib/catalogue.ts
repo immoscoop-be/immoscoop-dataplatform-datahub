@@ -1,4 +1,4 @@
-import type { GrantForm, MaskPattern } from '@datahub/contracts/clearance';
+import type { Form, GrantForm, MaskPattern } from '@datahub/contracts/clearance';
 import type { ReliableSince, ReliableSinceInput } from '@datahub/contracts/reliable';
 import type { Note, NoteFilter, NoteOrigin, NoteStep, NoteType } from '@datahub/contracts/notes';
 import type { Condition } from '@datahub/contracts/row-filter';
@@ -56,13 +56,31 @@ export interface Field {
   gets?: FieldGets;
 }
 
-/** The form a colleague gets a field in, on every row they see, and how it looks (FR-PL-33, TR-PL-22). */
+/**
+ * The form a colleague gets a field in, and how it looks (FR-PL-33, TR-PL-22): as is, masked or hashed on every row they
+ * see; `rows` where it differs per row, `totals` where it comes only in totals, the words of Test (DEC-UX-465).
+ */
 export interface FieldGets {
-  form: GrantForm;
+  form: GrantForm | 'rows' | 'totals';
   /** Of a personal Classification. */
   personal: boolean;
-  /** How a masked value looks, as its Classification masks it; null for a field not masked. */
+  /** How a masked value looks, as its Classification masks it; null for a field not masked on any row. */
   mask: MaskPattern | null;
+  /** For `rows` and `totals`: which rows give which form, for its hover. */
+  rows?: FormOnRows[];
+}
+
+/**
+ * Which rows give a field which form (DEC-UX-465): the rows of a Row filter, every other row, or some rows, where the
+ * conditions name a field the colleague does not get.
+ */
+export interface FormOnRows {
+  on: readonly Condition[] | 'other' | 'some';
+  form: Form;
+  /** The Clearance that decides it; null where no line gives the field there. */
+  by: string | null;
+  /** In totals: the smallest group of the line. */
+  k?: number;
 }
 
 /** The mapping of a field, as the Data Admin recorded it (DEC-RC-05, DEC-RC-06, DEC-RC-14). */

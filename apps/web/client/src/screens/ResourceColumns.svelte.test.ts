@@ -236,6 +236,35 @@ describe('Columns for a colleague once Clearance started (FR-PL-33, DEC-UX-451)'
     expect(screen.queryByRole('columnheader', { name: 'Colleagues' })).toBeNull();
   });
 
+  it('says a field differs per row or comes in totals in the words of Test, which rows give which form on its hover (DEC-UX-465)', async () => {
+    const flanders = [{ field: 'region', operator: 'eq' as const, values: ['Flanders'] }];
+    const resource = {
+      ...funnel(),
+      fields: [
+        ...funnel().fields,
+        field('customer_phone', 5, 'STRING', { gets: { form: 'rows', personal: true, mask: 'lastTwo', rows: [{ on: flanders, form: 'masked', by: 'credit-leads.externals' }, { on: 'other', form: 'none', by: null }] } }),
+        field('created_at', 6, 'TIMESTAMP', { gets: { form: 'totals', personal: false, mask: null, rows: [{ on: [], form: 'totals', by: 'credit-leads.marketing', k: 5 }] } }),
+      ],
+    } as ResourceDetail;
+    asColleague(resource);
+    expect(screen.getByText(/fields for you:/).closest('.vis-count')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      '6 fields for you: 2 as is, 1 masked, 1 hashed, 1 differs per row, 1 in totals, from your Clearances on Credit leads',
+    );
+    const phone = within(row('customer_phone')).getByRole('button', { name: 'differs per row' });
+    const tip = document.getElementById(phone.getAttribute('aria-describedby') ?? '') as HTMLElement;
+    expect(tip.hidden).toBe(true);
+    await fireEvent.focus(phone);
+    expect(tip.hidden).toBe(false);
+    expect(tip.textContent?.replace(/\s+/g, ' ').trim()).toBe('Masked on the rows where region is Flanders, through credit-leads.externals · ••12Not on every other row');
+    await fireEvent.keyDown(phone, { key: 'Escape' });
+    expect(tip.hidden).toBe(true);
+    const created = within(row('created_at')).getByRole('button', { name: 'in totals' });
+    await fireEvent.mouseEnter(created);
+    expect(screen.getByRole('tooltip').textContent?.trim()).toBe('Only in totals of at least 5 rows, through credit-leads.marketing');
+    await fireEvent.mouseLeave(created);
+    expect(screen.queryByRole('tooltip')).toBeNull();
+  });
+
   it('says so when they get none of its fields', () => {
     asColleague({ ...funnel(), fields: [] } as ResourceDetail);
     expect(screen.getByText('No field for you').closest('.vis-count')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('No field for you from your Clearances on Credit leads');

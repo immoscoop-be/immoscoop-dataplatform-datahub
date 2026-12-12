@@ -44,16 +44,58 @@ describe('the form a colleague gets each field in, once Clearance started (FR-PL
     expect(forms.has('kbc_batch_id')).toBe(false);
   });
 
-  it('gives a field the most closed form it has on the rows they see, and none that only some rows or totals give (OP-UX-180)', () => {
+  it('says a field differs per row where its form does, with which rows give which form (DEC-UX-465)', () => {
     const flanders = [{ field: 'region', operator: 'eq' as const, values: ['Flanders'] }];
     const rowsOnly: Line = { kind: 'grant', resources: { resource: 'r-funnel' }, rows: flanders, fields: { only: [{ classification: 'personal-data' }] }, form: 'view' };
-    const forms = formsOf(sight(grant('view', 'common'), grant('masked', 'personal-data'), rowsOnly), LOOKS);
-    // As is in Flanders, masked elsewhere: masked on every row.
-    expect(forms.get('customer_email')).toMatchObject({ form: 'masked' });
-    // As is in Flanders only, nothing elsewhere: not on every row.
-    expect(formsOf(sight(grant('view', 'common'), rowsOnly), LOOKS).has('customer_email')).toBe(false);
+    // As is in Flanders, masked elsewhere.
+    const both = formsOf(sight(grant('view', 'common'), grant('masked', 'personal-data'), rowsOnly), LOOKS);
+    expect(both.get('customer_email')).toEqual({
+      form: 'rows',
+      personal: true,
+      mask: 'firstLetterAndDomain',
+      rows: [
+        { on: flanders, form: 'view', by: 'credit-leads.externals' },
+        { on: 'other', form: 'masked', by: 'credit-leads.externals' },
+      ],
+    });
+    // As is in Flanders only, nothing elsewhere.
+    expect(formsOf(sight(grant('view', 'common'), rowsOnly), LOOKS).get('customer_email')).toEqual({
+      form: 'rows',
+      personal: true,
+      mask: null,
+      rows: [
+        { on: flanders, form: 'view', by: 'credit-leads.externals' },
+        { on: 'other', form: 'none', by: null },
+      ],
+    });
+  });
+
+  it('names no field the colleague does not get in which rows give which form (DEC-PL-20)', () => {
+    const flanders = [{ field: 'region', operator: 'eq' as const, values: ['Flanders'] }];
+    const rowsOnly: Line = { kind: 'grant', resources: { resource: 'r-funnel' }, rows: flanders, fields: { only: [{ classification: 'personal-data' }] }, form: 'masked' };
+    const forms = formsOf(sight(grant('view', 'personal-data'), { ...rowsOnly, form: 'view', fields: { only: [{ classification: 'contact-details' }] } }), LOOKS);
+    // region is not given: its rows are some rows.
+    expect(forms.has('region')).toBe(false);
+    expect(forms.get('customer_phone')?.rows?.map((one) => one.on)).toEqual(['some', 'other']);
+  });
+
+  it('gives only the rows they see, and no other row where every row they see is named', () => {
+    const flanders = [{ field: 'region', operator: 'eq' as const, values: ['Flanders'] }];
+    const line = (form: 'view' | 'masked', classification: string): Line => ({ kind: 'grant', resources: { resource: 'r-funnel' }, rows: flanders, fields: { only: [{ classification }] }, form });
+    // Kim sees the leads in Flanders only: the email as is there is as is on every row they see.
+    const forms = formsOf(sight(line('view', 'common'), line('view', 'personal-data')), LOOKS);
+    expect(forms.get('customer_email')).toEqual({ form: 'view', personal: true, mask: null });
+    expect(forms.get('region')).toEqual({ form: 'view', personal: false, mask: null });
+  });
+
+  it('says a field comes in totals where only a line in totals lists it, with its smallest group, and leaves out the rest', () => {
     const totals: Line = { kind: 'totals', resource: 'r-funnel', rows: [], k: 5, groupBy: ['region'], measures: [{ field: 'lead_id', measure: 'count' }], filterOn: [] };
-    expect([...formsOf(sight(grant('view', 'common'), totals), LOOKS).keys()]).toEqual([]);
+    const forms = formsOf(sight(totals), LOOKS);
+    expect([...forms.keys()]).toEqual(['lead_id', 'region']);
+    expect(forms.get('region')).toEqual({ form: 'totals', personal: false, mask: null, rows: [{ on: [], form: 'totals', by: 'credit-leads.externals', k: 5 }] });
+    // A grant capped by a line in totals comes in totals too, as Test says.
+    expect(formsOf(sight(grant('view', 'common'), totals), LOOKS).get('region')).toMatchObject({ form: 'totals' });
+    expect(formsOf(sight(grant('view', 'common'), totals), LOOKS).has('created_at')).toBe(false);
   });
 
   it('takes `personal-data` for personal and masks everything when the looks of the Classifications are not known', () => {
@@ -127,6 +169,17 @@ describe('a Resource as a colleague reads it once Clearance started (FR-PL-33, T
     expect(cleared.details.partition).toEqual({ field: 'customer_email', unit: 'DAY' });
     expect(cleared.card.dateField).toBe('customer_email');
     expect(cleared.details.mappings.find((one) => one.field === 'region')?.subject).toBe('customer_email');
+  });
+
+  it('keeps a field that differs per row or comes in totals, with what names it', () => {
+    const totals: Line = { kind: 'totals', resource: 'r-funnel', rows: [], k: 5, groupBy: ['region', 'customer_email'], measures: [], filterOn: [] };
+    const cleared = forCleared(funnel(), sight(totals), LOOKS);
+    expect(cleared.fields.map((field) => [field.name, field.gets?.form])).toEqual([
+      ['region', 'totals'],
+      ['customer_email', 'totals'],
+    ]);
+    expect(cleared.details.partition).toEqual({ field: 'customer_email', unit: 'DAY' });
+    expect(cleared.details.clusterBy).toEqual(['region']);
   });
 
   it('keeps a partitioning on the time its rows were loaded, which names no field (DEC-SR-59 (3))', () => {
