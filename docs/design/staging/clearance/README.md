@@ -48,6 +48,10 @@ Switches of [resource-labelling.html](../../screens/resource-labelling.html), th
 - `?lb=menu`: the same, with the menu of `customer_email` open;
 - `?lb=done`: confirmed, later, with two new fields from dbt not offered yet.
 
+Switches of [columns-colleague.html](columns-colleague.html), the tab Columns of Credit lead funnel for Kim, in Externals, drawn on 2026-12-12 for [OP-UX-174](../../principles.md#op-ux-174):
+- `?cc=a` (the default): only the fields she gets, each in the form she gets it;
+- `?cc=b`: every field the Credit team offers, the two she does not get marked "Not for you", with a way to ask.
+
 Switches of [query-sources.html](../../screens/query-sources.html), a query on Credit lead funnel and Lead response time:
 - Piet, in Sales BE: `?q=closed` (the default), the lines of the Resources folded; `?q=rows`, the line of Credit lead funnel unfolded; `?q=info`, the details of `customer_email` on a hover; `?q=form`, the form of `customer_email` open; `?q=runnable`, Runnable by for Sales BE; `?q=lowered`, `customer_email` lowered to masked, and Runnable by again; `?q=move`, a condition written in the SQL, which only the line of the Resource gives away; `?q=sql`, Show SQL; `?q=error`, an error on a line of yours, caught by the Pre-flight; `?q=row-error`, an error in the Filter of Lead response time, caught before a run;
 - `?q=kim`: Kim's own query, which no longer runs since she joined Externals this morning; `?q=kim-history`, her History, the rows of run 3 not shown;
